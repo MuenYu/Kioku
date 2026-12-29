@@ -14,9 +14,16 @@ var ratingKeys = map[library.Rating]ui.Key{
 	library.Again: ui.Key1, library.Hard: ui.Key2, library.Good: ui.Key3, library.Easy: ui.Key4,
 }
 
+const undoKey = ui.KeyU
+
 // studyView is a study session: one card at a time over the whole window.
 func (a *App) studyView() {
 	ui.Shortcut(0, ui.KeyEscape, a.endStudy)
+	ui.Shortcut(0, undoKey, func() {
+		if !ui.Current().ShortcutRepeated() { // holding the key must not undo the whole session
+			a.undoAnswer()
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		a.studyBar()
 		ui.DynamicOn(a.study.Get, func(step *studyCard) {
@@ -31,7 +38,7 @@ func (a *App) studyView() {
 	})
 }
 
-// studyBar holds the way out and how far the session is.
+// studyBar holds the way out, how far the session is and the way back.
 func (a *App) studyBar() {
 	bar := ui.Current().TitleBar()
 	progress := func() float64 {
@@ -39,7 +46,7 @@ func (a *App) studyBar() {
 		if step == nil {
 			return 0
 		}
-		return float64(step.answered) / float64(max(1, step.answered+a.dueIn(step.deckID)))
+		return float64(len(step.reviews)) / float64(max(1, len(step.reviews)+a.dueIn(step.deckID)))
 	}
 	ui.Row().DragWindow().Style(
 		s.NoShrink(true), s.Gap(16), s.Height(52),
@@ -53,6 +60,12 @@ func (a *App) studyBar() {
 			}
 			return ""
 		}).Style(small)
+		ui.Show(a.canUndoAnswer, func() {
+			// It outlives the step it acts on. Were it to take the focus when
+			// clicked, the next Space would undo again, not show the answer.
+			withIcon(ui.Button(""), iconUndo, "Undo rating").Key("undo-rating").KeepFocus().
+				Tooltip(ui.ShortcutText(0, undoKey)).OnClick(a.undoAnswer)
+		})
 	})
 }
 
@@ -118,7 +131,7 @@ func (a *App) ratingButton(step *studyCard, rating library.Rating) {
 // or a deletion is undone: then it offers to go on with the same session.
 func (a *App) studyDone(step *studyCard) {
 	due := func() int { return a.dueIn(step.deckID) }
-	finished := "You finished " + count(step.answered, "review") + ". "
+	finished := "You finished " + count(len(step.reviews), "review") + ". "
 	ui.Column().Style(appear, s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(12), s.Padding(24)).Children(func() {
 		ui.Box().Style(s.Width(72), s.Height(72), s.Radius(36), s.Align(s.Center), s.Justify(s.Center), s.Background(bannerFill)).
 			Children(func() {
@@ -136,7 +149,7 @@ func (a *App) studyDone(step *studyCard) {
 			ui.Row().Style(s.Gap(10)).Children(func() {
 				ui.Button("Done").Key("finish-study").Style(button).OnClick(a.endStudy)
 				ui.PrimaryButton("Keep studying").Key("keep-studying").Style(button).
-					OnClick(func() { a.showNext(step.deckID, step.answered) })
+					OnClick(func() { a.showNext(step.deckID, step.reviews) })
 			})
 		}, func() {
 			ui.PrimaryButton("Done").Key("finish-study").Style(button).OnClick(a.endStudy)

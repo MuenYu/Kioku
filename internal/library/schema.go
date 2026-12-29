@@ -55,6 +55,14 @@ var migrations = [][]string{
 			value TEXT NOT NULL
 		) STRICT`,
 	},
+	{
+		// A review that was taken back. The review itself stays, so that a
+		// later sync only ever has rows to add.
+		`CREATE TABLE review_undos (
+			review_id TEXT PRIMARY KEY REFERENCES reviews(id),
+			undone_at INTEGER NOT NULL
+		) STRICT`,
+	},
 }
 
 func migrate(db *sqlite.DB) error {

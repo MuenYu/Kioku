@@ -46,37 +46,108 @@ func (l *Library) Intervals(c Card) (map[Rating]time.Duration, error) {
 	return out, nil
 }
 
+// Review is one rating of a card, and what it takes to undo it.
+type Review struct {
+	Card   Card // the card after the rating
+	id     string
+	before Schedule // the schedule before the rating
+}
+
 // Answer records a review of a card and schedules the card again.
-func (l *Library) Answer(cardID string, rating Rating) (Card, error) {
-	card, err := l.Card(cardID)
-	if err != nil {
-		return Card{}, err
-	}
-	now := l.now()
-	next, err := card.Schedule.after(rating, now)
-	if err != nil {
-		return Card{}, err
-	}
-	card.Schedule = next
-	_, err = l.db.Transaction(context.Background(), []sqlite.Statement{
-		{SQL: "INSERT INTO reviews (id, card_id, rating, reviewed_at) VALUES (?, ?, ?, ?)",
-			Args: []any{newID(), cardID, int(rating), now.UnixMilli()}},
-		{SQL: `UPDATE cards SET due_at = ?, state = ?, stability = ?, difficulty = ?, scheduled_days = ?,
-				reps = ?, lapses = ?, remaining_steps = ?, last_reviewed_at = ? WHERE id = ?`,
-			Args: []any{next.Due.UnixMilli(), int(next.State), next.Stability, next.Difficulty, next.ScheduledDays,
-				next.Reps, next.Lapses, next.RemainingSteps, millis(next.LastReviewed), cardID}},
+func (l *Library) Answer(cardID string, rating Rating) (Review, error) {
+	var review Review
+	err := l.db.TransactionFunc(context.Background(), func(tx *sqlite.Tx) error {
+		card, err := studiedCard(tx, cardID)
+		if err != nil {
+			return err
+		}
+		// Read the clock and make the ID in here, so that reviews made at once
+		// sort in the order in which they changed the card.
+		now := l.now()
+		review = Review{id: newID(), before: card.Schedule}
+		if card.Schedule, err = card.Schedule.after(rating, now); err != nil {
+			return err
+		}
+		review.Card = card
+		if _, err := tx.Execute("INSERT INTO reviews (id, card_id, rating, reviewed_at) VALUES (?, ?, ?, ?)",
+			review.id, cardID, int(rating), now.UnixMilli()); err != nil {
+			return err
+		}
+		return saveSchedule(tx, card)
 	})
-	return card, err
+	if err != nil {
+		return Review{}, err
+	}
+	return review, nil
+}
+
+// UndoAnswer takes a review back and returns the card, scheduled as before it.
+// Only the latest review of a card can be undone, then the one before it;
+// ErrNotFound means that this is not the one.
+func (l *Library) UndoAnswer(review Review) (Card, error) {
+	var card Card
+	err := l.db.TransactionFunc(context.Background(), func(tx *sqlite.Tx) error {
+		var err error
+		// Read the card again: its text may have been edited since.
+		if card, err = studiedCard(tx, review.Card.ID); err != nil {
+			return err
+		}
+		res, err := tx.Execute(`
+			INSERT INTO review_undos (review_id, undone_at)
+			SELECT ?1, ?2 WHERE ?1 = (
+				SELECT r.id FROM reviews r
+				WHERE r.card_id = ?3 AND NOT EXISTS (SELECT 1 FROM review_undos u WHERE u.review_id = r.id)
+				ORDER BY r.reviewed_at DESC, r.id DESC LIMIT 1)`,
+			review.id, l.now().UnixMilli(), card.ID)
+		if err != nil {
+			return err
+		}
+		if res.Changes == 0 {
+			return ErrNotFound
+		}
+		card.Schedule = review.before
+		return saveSchedule(tx, card)
+	})
+	if err != nil {
+		return Card{}, err
+	}
+	return card, nil
+}
+
+// studiedCard reads a card that is neither deleted nor in a deleted deck.
+func studiedCard(tx *sqlite.Tx, id string) (Card, error) {
+	rows, err := tx.Query("SELECT "+cardColumns+` FROM cards c
+		JOIN decks d ON d.id = c.deck_id AND d.deleted_at IS NULL
+		WHERE c.id = ? AND c.deleted_at IS NULL`, id)
+	cards, err := scanRows(rows, err, scanCard)
+	if err != nil {
+		return Card{}, err
+	}
+	if len(cards) == 0 {
+		return Card{}, ErrNotFound
+	}
+	return cards[0], nil
+}
+
+func saveSchedule(tx *sqlite.Tx, c Card) error {
+	s := c.Schedule
+	_, err := tx.Execute(`UPDATE cards SET due_at = ?, state = ?, stability = ?, difficulty = ?, scheduled_days = ?,
+			reps = ?, lapses = ?, remaining_steps = ?, last_reviewed_at = ? WHERE id = ?`,
+		s.Due.UnixMilli(), int(s.State), s.Stability, s.Difficulty, s.ScheduledDays,
+		s.Reps, s.Lapses, s.RemainingSteps, millis(s.LastReviewed), c.ID)
+	return err
 }
 
 // Activity counts the reviews of each of the last days days in the user's
-// time zone, oldest first; the last entry is today.
+// time zone, without the undone ones, oldest first; the last entry is today.
 func (l *Library) Activity(days int) ([]int, error) {
 	now := l.now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	first := today.AddDate(0, 0, 1-days)
 	times, err := query(l, func(r row) time.Time { return r.time(0) },
-		"SELECT reviewed_at FROM reviews WHERE reviewed_at >= ?", first.UnixMilli())
+		`SELECT r.reviewed_at FROM reviews r
+		WHERE r.reviewed_at >= ? AND NOT EXISTS (SELECT 1 FROM review_undos u WHERE u.review_id = r.id)`,
+		first.UnixMilli())
 	if err != nil {
 		return nil, err
 	}

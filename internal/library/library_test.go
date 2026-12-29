@@ -1,9 +1,11 @@
 package library
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -66,6 +68,190 @@ func TestLibraryOfTheFirstVersionStillOpens(t *testing.T) {
 			t.Errorf("card %q: answer %q, due %v; want %q, %v", c.Front, c.Back, c.Schedule.Due, w.back, w.due)
 		}
 	}
+}
+
+// "I update Kioku, rate a card I had before the update, and take that back."
+func TestCardOfTheFirstVersionCanBeRatedAndUndone(t *testing.T) {
+	sql, err := os.ReadFile("testdata/v1.sql")
+	check(t, err)
+	now := time.Date(2026, 3, 9, 9, 0, 0, 0, time.UTC)
+	l, err := Open(writeDB(t, string(sql)), func() time.Time { return now })
+	check(t, err)
+	defer l.Close()
+	for _, front := range []string{"France", "Japan"} { // one reviewed before, one new
+		decks, err := l.Decks()
+		check(t, err)
+		cards, err := l.Cards(decks[0].ID, front)
+		check(t, err)
+		before := cards[0]
+
+		review, err := l.Answer(before.ID, Good)
+		check(t, err)
+		wantCard(t, l, review.Card)
+		if !review.Card.Schedule.Due.After(now) {
+			t.Errorf("%s: rated Good, it is due %v", front, review.Card.Schedule.Due)
+		}
+		_, err = l.UndoAnswer(review)
+		check(t, err)
+		wantCard(t, l, before)
+	}
+	wantReviewsToday(t, l, 0)
+}
+
+// newLibrary has one card. broken runs SQL on its file from outside.
+func newLibrary(t *testing.T) (l *Library, card Card, broken func(sql string)) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "kioku.db")
+	now := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+	l, err := Open(path, func() time.Time { return now })
+	check(t, err)
+	t.Cleanup(func() { l.Close() })
+	deck, err := l.CreateDeck("Geography")
+	check(t, err)
+	card, err = l.AddCard(deck.ID, "Capital of France?", "Paris")
+	check(t, err)
+	db, err := sqlite.Open(t.Context(), path, sqlite.OpenOptions{})
+	check(t, err)
+	t.Cleanup(func() { db.Close() })
+	return l, card, func(sql string) {
+		t.Helper()
+		_, err := db.Execute(t.Context(), sql)
+		check(t, err)
+	}
+}
+
+// wantCard fails unless the library holds the card exactly so.
+func wantCard(t *testing.T, l *Library, want Card) {
+	t.Helper()
+	got, err := l.Card(want.ID)
+	check(t, err)
+	// Times are equal if they are the same millisecond, in any time zone.
+	for _, s := range []*Schedule{&got.Schedule, &want.Schedule} {
+		s.Due = s.Due.Truncate(time.Millisecond).UTC()
+		s.LastReviewed = s.LastReviewed.Truncate(time.Millisecond).UTC()
+	}
+	if got != want {
+		t.Errorf("the card is\n%+v, want\n%+v", got, want)
+	}
+}
+
+func wantReviewsToday(t *testing.T, l *Library, want int) {
+	t.Helper()
+	days, err := l.Activity(1)
+	check(t, err)
+	if days[0] != want {
+		t.Errorf("%d reviews today, want %d", days[0], want)
+	}
+}
+
+// "The disk filled up as I rated a card, and again as I took a rating back. Then
+// it must be as if I had not, and work once there is room."
+func TestRatingOrUndoThatFailsHalfwayLeavesNothingHalfSaved(t *testing.T) {
+	l, card, broken := newLibrary(t)
+	first, err := l.Answer(card.ID, Again)
+	check(t, err)
+	for _, write := range []string{"INSERT ON reviews", "INSERT ON review_undos", "UPDATE ON cards"} {
+		broken("CREATE TRIGGER full AFTER " + write + " BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+		if write != "INSERT ON review_undos" {
+			if _, err := l.Answer(card.ID, Easy); err == nil {
+				t.Errorf("%s failed, yet the rating reported no error", write)
+			}
+			wantCard(t, l, first.Card)
+			wantReviewsToday(t, l, 1)
+		}
+		if write != "INSERT ON reviews" {
+			if _, err := l.UndoAnswer(first); err == nil {
+				t.Errorf("%s failed, yet the undo reported no error", write)
+			}
+			wantCard(t, l, first.Card)
+			wantReviewsToday(t, l, 1)
+		}
+		broken("DROP TRIGGER full")
+	}
+	_, err = l.UndoAnswer(first)
+	check(t, err)
+	wantCard(t, l, card)
+	wantReviewsToday(t, l, 0)
+}
+
+// Each of several ratings at once must build on the one before it, and each
+// can then be undone.
+func TestRatingsAtOnceAreAllKept(t *testing.T) {
+	const ratings = 20
+	l, card, _ := newLibrary(t)
+	byReps := make([]Review, ratings+1)
+	var lock sync.Mutex
+	var wg sync.WaitGroup
+	for range ratings {
+		wg.Go(func() {
+			review, err := l.Answer(card.ID, Again)
+			lock.Lock()
+			defer lock.Unlock()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			byReps[review.Card.Schedule.Reps] = review
+		})
+	}
+	wg.Wait()
+	wantReviewsToday(t, l, ratings)
+	for reps := ratings; reps > 0; reps-- {
+		if byReps[reps].id == "" {
+			t.Fatalf("no rating was the card's number %d: one was lost", reps)
+		}
+		wantCard(t, l, byReps[reps].Card)
+		_, err := l.UndoAnswer(byReps[reps])
+		check(t, err)
+	}
+	wantCard(t, l, card)
+}
+
+// "I corrected the card's text after rating it. Undo must not bring the mistake
+// back."
+func TestUndoKeepsTheTextEditedSince(t *testing.T) {
+	l, card, _ := newLibrary(t)
+	review, err := l.Answer(card.ID, Good)
+	check(t, err)
+	check(t, l.EditCard(card.ID, "Capital city of France?", "Paris, on the Seine"))
+	undone, err := l.UndoAnswer(review)
+	check(t, err)
+	card.Front, card.Back = "Capital city of France?", "Paris, on the Seine"
+	wantCard(t, l, card)
+	wantCard(t, l, undone)
+}
+
+// An undo that is out of turn, or of something deleted, changes nothing.
+func TestOnlyTheLatestRatingOfAnExistingCardCanBeUndone(t *testing.T) {
+	l, card, _ := newLibrary(t)
+	first, err := l.Answer(card.ID, Again)
+	check(t, err)
+	second, err := l.Answer(card.ID, Good)
+	check(t, err)
+	refused := func(why string, review Review) {
+		t.Helper()
+		if _, err := l.UndoAnswer(review); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: undo said %v", why, err)
+		}
+	}
+	refused("an older rating", first)
+	check(t, l.DeleteCard(card.ID))
+	refused("a deleted card", second)
+	check(t, l.RestoreCard(card.ID))
+	check(t, l.DeleteDeck(card.DeckID))
+	refused("a deleted deck", second)
+	if _, err := l.Answer(card.ID, Good); !errors.Is(err, ErrNotFound) {
+		t.Errorf("rating a card of a deleted deck said %v", err)
+	}
+	check(t, l.RestoreDeck(card.DeckID))
+	wantCard(t, l, second.Card)
+	wantReviewsToday(t, l, 2)
+
+	_, err = l.UndoAnswer(second)
+	check(t, err)
+	refused("a rating already undone", second)
+	wantCard(t, l, first.Card)
+	wantReviewsToday(t, l, 1)
 }
 
 // "I went back to an older Kioku. It must refuse a library it does not

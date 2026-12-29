@@ -227,8 +227,8 @@ type studyCard struct {
 	card      library.Card
 	intervals map[library.Rating]string
 	revealed  *ui.Signal[bool]
-	answered  int  // ratings so far in this session
-	done      bool // nothing is left; card is empty
+	reviews   []library.Review // this session's ratings that still count, newest last
+	done      bool             // nothing is left; card is empty
 }
 
 // StudyAll starts a session over every deck.
@@ -239,26 +239,35 @@ func (a *App) startStudy(deckID string) {
 		a.toast("Nothing to study right now")
 		return
 	}
-	a.showNext(deckID, 0)
+	a.showNext(deckID, nil)
 }
 
-func (a *App) showNext(deckID string, answered int) {
-	step := &studyCard{deckID: deckID, answered: answered, revealed: ui.NewSignal(false)}
+// showNext goes on with the session, which has these reviews so far.
+func (a *App) showNext(deckID string, reviews []library.Review) {
 	card, err := a.lib.NextCard(deckID)
 	if errors.Is(err, library.ErrNotFound) {
-		step.done = true
-		a.study.Set(step)
+		a.study.Set(&studyCard{deckID: deckID, reviews: reviews, revealed: ui.NewSignal(false), done: true})
 		return
 	}
 	if !a.report(err) {
+		a.endStudy()
 		return
 	}
+	a.showCard(deckID, reviews, card, false)
+}
+
+// showCard makes card the current one. If that fails it ends the session, as
+// showNext does: the step on screen is over, and must not be rated again.
+func (a *App) showCard(deckID string, reviews []library.Review, card library.Card, revealed bool) {
 	intervals, err := a.lib.Intervals(card)
 	if !a.report(err) {
+		a.endStudy()
 		return
 	}
-	step.card = card
-	step.intervals = make(map[library.Rating]string, len(intervals))
+	step := &studyCard{
+		deckID: deckID, reviews: reviews, card: card, revealed: ui.NewSignal(revealed),
+		intervals: make(map[library.Rating]string, len(intervals)),
+	}
 	for rating, d := range intervals {
 		step.intervals[rating] = shortDuration(d)
 	}
@@ -270,11 +279,33 @@ func (a *App) answer(step *studyCard, rating library.Rating) {
 	if !step.revealed.Peek() || a.study.Peek() != step {
 		return
 	}
-	if _, err := a.lib.Answer(step.card.ID, rating); !a.report(err) {
+	review, err := a.lib.Answer(step.card.ID, rating)
+	if !a.report(err) {
 		return
 	}
 	a.refresh()
-	a.showNext(step.deckID, step.answered+1)
+	a.showNext(step.deckID, append(step.reviews, review))
 }
 
+func (a *App) canUndoAnswer() bool {
+	step := a.study.Get()
+	return step != nil && len(step.reviews) > 0
+}
+
+// undoAnswer takes back the session's latest rating and asks for it again.
+func (a *App) undoAnswer() {
+	if !a.canUndoAnswer() {
+		return
+	}
+	step := a.study.Peek()
+	last := len(step.reviews) - 1
+	card, err := a.lib.UndoAnswer(step.reviews[last])
+	if !a.report(err) {
+		return
+	}
+	a.refresh()
+	a.showCard(step.deckID, step.reviews[:last], card, true)
+}
+
+// endStudy leaves the session, and with it the chance to undo its ratings.
 func (a *App) endStudy() { a.study.Set(nil) }
