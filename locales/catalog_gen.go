@@ -527,7 +527,7 @@ func (msgs Messages) TodayDecks() string {
 // TodayActivity says "Activity"
 // in the language the app shows.
 //
-// Heading above a chart of how many cards the user reviewed each day.
+// Heading above a chart of how many times the user rated a card each day.
 func TodayActivity() string {
 	return Catalog.Say("todayActivity", nil)
 }
@@ -535,7 +535,7 @@ func TodayActivity() string {
 // TodayActivity says "Activity"
 // in the language of msgs.
 //
-// Heading above a chart of how many cards the user reviewed each day.
+// Heading above a chart of how many times the user rated a card each day.
 func (msgs Messages) TodayActivity() string {
 	return Catalog.Format(msgs.locale, "todayActivity", nil)
 }

@@ -126,7 +126,7 @@
   },
   "todayActivity": "Activity",
   "@todayActivity": {
-    "description": "Heading above a chart of how many cards the user reviewed each day."
+    "description": "Heading above a chart of how many times the user rated a card each day."
   },
   "todayCaughtUp": "All caught up",
   "@todayCaughtUp": {
