@@ -30,7 +30,9 @@ go test -tags e2e ./e2e          # drive the real app; screenshots go to artifac
 
 ## Add a language
 
-Every text of the interface is in `locales/en.json`, with a description that says where it shows. To add a language:
+The texts of the interface are in `locales/en.json`, each with a description that says where it shows. Two stay in
+English in every language: "Space", the name of the key, in a tooltip, and "Code, go", MyGo's name of a code block for
+screen readers. To add a language:
 
 1. Copy it to `locales/<tag>.json`, such as `zh-Hans.json` or `de.json`. Set `@@locale` to the tag, leave out the
    descriptions (the keys that start with a single `@`) and translate the rest. An LLM can do this from the file alone.

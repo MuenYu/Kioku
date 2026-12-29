@@ -1725,8 +1725,8 @@ func (msgs Messages) StudyDoneTitle() string {
 // StudyDone says "You finished {reviews, plural, one {{reviews, number, ::group-off} review} other {{reviews, number, ::group-off} revi…"
 // in the language the app shows.
 //
-// Below studyDoneTitle. A review is one card that the user rated. The next
-// ones are the next cards. Also shown for 0.
+// Below studyDoneTitle. A review is one rating: a card rated twice counts
+// twice. The next ones are the next cards. Also shown for 0.
 func StudyDone(reviews int) string {
 	return Catalog.Say("studyDone", map[string]any{"reviews": reviews})
 }
@@ -1734,8 +1734,8 @@ func StudyDone(reviews int) string {
 // StudyDone says "You finished {reviews, plural, one {{reviews, number, ::group-off} review} other {{reviews, number, ::group-off} revi…"
 // in the language of msgs.
 //
-// Below studyDoneTitle. A review is one card that the user rated. The next
-// ones are the next cards. Also shown for 0.
+// Below studyDoneTitle. A review is one rating: a card rated twice counts
+// twice. The next ones are the next cards. Also shown for 0.
 func (msgs Messages) StudyDone(reviews int) string {
 	return Catalog.Format(msgs.locale, "studyDone", map[string]any{"reviews": reviews})
 }
@@ -1744,7 +1744,7 @@ func (msgs Messages) StudyDone(reviews int) string {
 // in the language the app shows.
 //
 // Below studyDoneTitle in place of studyDone, when further cards became due
-// in the meantime. A review is one card that the user rated.
+// in the meantime. A review is one rating: a card rated twice counts twice.
 func StudyDoneMore(reviews int, cards int) string {
 	return Catalog.Say("studyDoneMore", map[string]any{"reviews": reviews, "cards": cards})
 }
@@ -1753,7 +1753,7 @@ func StudyDoneMore(reviews int, cards int) string {
 // in the language of msgs.
 //
 // Below studyDoneTitle in place of studyDone, when further cards became due
-// in the meantime. A review is one card that the user rated.
+// in the meantime. A review is one rating: a card rated twice counts twice.
 func (msgs Messages) StudyDoneMore(reviews int, cards int) string {
 	return Catalog.Format(msgs.locale, "studyDoneMore", map[string]any{"reviews": reviews, "cards": cards})
 }

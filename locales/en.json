@@ -524,7 +524,7 @@
   },
   "studyDone": "You finished {reviews, plural, one {{reviews, number, ::group-off} review} other {{reviews, number, ::group-off} reviews}}. Come back when the next ones are due.",
   "@studyDone": {
-    "description": "Below studyDoneTitle. A review is one card that the user rated. The next ones are the next cards. Also shown for 0.",
+    "description": "Below studyDoneTitle. A review is one rating: a card rated twice counts twice. The next ones are the next cards. Also shown for 0.",
     "placeholders": {
       "reviews": {
         "type": "int",
@@ -534,7 +534,7 @@
   },
   "studyDoneMore": "You finished {reviews, plural, one {{reviews, number, ::group-off} review} other {{reviews, number, ::group-off} reviews}}. There is more to study now: {cards, plural, one {{cards, number, ::group-off} card} other {{cards, number, ::group-off} cards}}.",
   "@studyDoneMore": {
-    "description": "Below studyDoneTitle in place of studyDone, when further cards became due in the meantime. A review is one card that the user rated.",
+    "description": "Below studyDoneTitle in place of studyDone, when further cards became due in the meantime. A review is one rating: a card rated twice counts twice.",
     "placeholders": {
       "reviews": {
         "type": "int",
