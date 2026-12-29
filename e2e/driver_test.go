@@ -250,6 +250,18 @@ func (k *kioku) dontSee(text string) {
 	}
 }
 
+// seeLeave waits until the window no longer shows text, such as a message that
+// goes by itself.
+func (k *kioku) seeLeave(text string) {
+	k.t.Helper()
+	k.until(fmt.Sprintf("%q to go", text), func() error {
+		if k.shows(text) {
+			return fmt.Errorf("it still shows")
+		}
+		return nil
+	})
+}
+
 // press clicks the element with a key, once it is there.
 func (k *kioku) press(key string) {
 	k.t.Helper()

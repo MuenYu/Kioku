@@ -42,6 +42,7 @@ func TestFormattingShowsWhereTheUserWritesAndStudies(t *testing.T) {
 
 	k.press("study-deck")
 	k.see("1 card left")
+	k.seeLeave("Card added") // it can cover the card, which would be in the picture
 	wantFormatted(t, "the question", k.lines(k.find("Card")))
 	k.screenshot("03-question")
 	k.press("show-answer")
