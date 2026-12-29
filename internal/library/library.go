@@ -50,6 +50,11 @@ func (l *Library) Close() error { return l.db.Close() }
 // query runs a SELECT and converts each row with scan.
 func query[T any](l *Library, scan func(row) T, sql string, args ...any) ([]T, error) {
 	rows, err := l.db.Query(context.Background(), sql, args...)
+	return scanRows(rows, err, scan)
+}
+
+// scanRows converts what a query returned, unless it failed.
+func scanRows[T any](rows sqlite.Rows, err error, scan func(row) T) ([]T, error) {
 	if err != nil {
 		return nil, err
 	}

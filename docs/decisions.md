@@ -18,6 +18,13 @@ MyGo's SQLite plugin comes prebuilt for every platform we aim at. IDs are UUIDv7
 that collections from two devices could be merged one day. For the same reason deleting only marks a row, and
 reviews are append-only: a card's schedule can always be computed again from them.
 
+## Undoing a rating adds a row
+
+While a study session lasts, the user can undo its ratings, the latest first. The review stays, and a row in
+`review_undos` says that it no longer counts, so a merge of two devices still only adds rows. Whatever reads the
+reviews must leave out the undone ones. The schedule from before each rating is kept in memory only: that is why
+undo ends with the session.
+
 ## FSRS-6 for scheduling
 
 [go-fsrs](https://github.com/open-spaced-repetition/go-fsrs) v4, with its default parameters, is the maintained Go

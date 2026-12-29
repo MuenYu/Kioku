@@ -73,6 +73,7 @@ var (
 	iconPlay    = loadIcon("play")
 	iconPlus    = loadIcon("plus")
 	iconToday   = loadIcon("sun")
+	iconUndo    = loadIcon("undo-2")
 )
 
 func loadIcon(name string) *ui.SVG {

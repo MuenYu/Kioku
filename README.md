@@ -4,7 +4,7 @@ Kioku (記憶, "memory") is a flashcard app that asks about each card just befor
 modern take on Anki: calm to look at and quick to use. It runs on macOS; other platforms come later.
 
 - **Study** with the [FSRS](https://github.com/open-spaced-repetition) scheduler, by mouse or keyboard
-  (Space reveals, 1–4 rate).
+  (Space reveals, 1–4 rate, U undoes a rating).
 - **Write** cards in Markdown, with a live preview.
 
 It is written in Go alone, interface included, with [MyGo](https://mygo.run). AI agents write the code; a human

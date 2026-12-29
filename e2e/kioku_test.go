@@ -285,13 +285,7 @@ func TestUserTakesBackTheRightOneOfSeveralDeletions(t *testing.T) {
 // "My window is small. While I can still undo, I want to go on with my work."
 func TestOfferToUndoIsNotInTheWayInASmallWindow(t *testing.T) {
 	t.Parallel()
-	data := t.TempDir()
-	// The window as the user left it: as small as it gets.
-	state := `{"main": {"x": 0, "y": 40, "width": 760, "height": 520}}`
-	if err := os.WriteFile(filepath.Join(data, "window-state.json"), []byte(state), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	k := launch(t, data)
+	k := launch(t, smallWindow(t))
 	long := strings.TrimSpace(strings.Repeat("Everything about the capitals of the world ", 8))
 	question := "Which city on the Seine has been the capital of France for most of its history, " +
 		"and is known for its museums, its bridges and its cafés?"
@@ -327,6 +321,200 @@ func TestOfferToUndoIsNotInTheWayInASmallWindow(t *testing.T) {
 	k.press("today")
 	k.click("Undo")
 	k.see("Everything about", "1 card to study")
+}
+
+// "I pressed the wrong key. I want to take it back and rate the card as I meant."
+func TestUserTakesBackAWrongRatingAndGivesTheRightOne(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	k := launch(t, data)
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo")
+	k.press("study-deck")
+	k.see("Capital of France?", "2 cards left")
+	k.dontSee("Undo rating") // there is none yet
+	k.keys("Space", "3")     // Easy was meant
+	k.see("Capital of Japan?", "Undo rating")
+	k.dontSee("Tokyo")
+	k.screenshot("01-wrong-rating-given")
+	k.keys("U")
+	k.see("Capital of France?", "Paris", "Again, 1m", "Hard, 6m", "Good, 10m", "Easy, 8d", "2 cards left")
+	k.dontSee("Capital of Japan?")
+	k.dontSee("Undo rating")
+	k.screenshot("02-taken-back")
+	k.keys("4")
+	k.see("Capital of Japan?", "1 card left")
+	k.dontSee("Tokyo")
+	k.screenshot("03-rated-as-meant")
+	k.press("end-study")
+	k.see("Capital of France? Paris in 8d", "Capital of Japan? Tokyo New")
+	k.screenshot("04-next-time-in-the-deck")
+
+	k.quit()
+	k = launch(t, data)
+	k.see("1 review today", "1 card to study")
+	k.click("Geography")
+	k.see("Capital of France? Paris in 8d", "Capital of Japan? Tokyo New")
+	k.screenshot("05-after-restart")
+	k.press("study-deck")
+	k.see("Capital of Japan?")
+	k.dontSee("Undo rating")
+}
+
+// "I was careless with the last few cards and only noticed at the end. I want to
+// go back through them."
+func TestUserGoesBackThroughSeveralCardsFromTheEnd(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo", "Capital of Peru?", "Lima")
+	k.press("study-deck")
+	for _, question := range []string{"Capital of France?", "Capital of Japan?", "Capital of Peru?"} {
+		k.see(question)
+		k.keys("Space", "4")
+	}
+	k.see("You finished 3 reviews", "0 cards left", "Undo rating")
+	k.screenshot("01-done")
+	k.click("Undo rating")
+	k.see("Capital of Peru?", "Lima", "Easy, 8d", "1 card left")
+	k.dontSee("Well done")
+	k.screenshot("02-back-to-the-last-card")
+	k.click("Undo rating")
+	k.see("Capital of Japan?", "Tokyo", "Easy, 8d", "2 cards left")
+	k.screenshot("03-and-the-one-before")
+	k.keys("U")
+	k.see("Capital of France?", "Paris", "Easy, 8d", "3 cards left")
+	k.dontSee("Undo rating")
+	k.screenshot("04-and-the-first")
+
+	k.keys("4")
+	k.see("Capital of Japan?")
+	k.keys("Space", "4")
+	k.see("Capital of Peru?")
+	k.click("Undo rating")
+	k.see("Capital of Japan?", "Tokyo")
+	k.keys("4")
+	k.see("Capital of Peru?")
+	k.keys("Space") // shows the answer, rather than press the button again
+	k.see("Capital of Peru?", "Lima")
+	k.keys("4")
+	k.see("You finished 3 reviews")
+	k.press("finish-study")
+	k.see("Capital of France? Paris in 8d", "Capital of Japan? Tokyo in 8d", "Capital of Peru? Lima in 8d")
+}
+
+// "I forgot a card, then answered it again a moment later. I want to go back over
+// both, one at a time."
+func TestForgottenCardIsTakenBackOneRatingAtATime(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris")
+	k.press("study-deck")
+	k.keys("Space")
+	k.see("Again, 1m", "Hard, 6m", "Good, 10m", "Easy, 8d")
+	k.keys("1")
+	k.see("Capital of France?", "Show answer")
+	k.keys("Space")
+	k.see("Easy, 1d")
+	k.dontSee("Easy, 8d")
+	k.screenshot("01-asked-a-second-time")
+	k.keys("4")
+	k.see("You finished 2 reviews")
+	k.keys("U")
+	k.see("Capital of France?", "Paris", "Easy, 1d", "Undo rating") // as it was the second time
+	k.dontSee("Easy, 8d")
+	k.screenshot("02-second-rating-taken-back")
+	k.keys("U")
+	k.see("Capital of France?", "Paris", "Again, 1m", "Hard, 6m", "Good, 10m", "Easy, 8d") // as it was at first
+	k.dontSee("Undo rating")
+	k.screenshot("03-first-rating-taken-back")
+	k.keys("4")
+	k.see("You finished 1 review.")
+	k.press("finish-study")
+	k.see("Capital of France? Paris in 8d")
+}
+
+// "I took ratings back. They must not count as work I did today."
+func TestRatingsTakenBackDoNotCountForToday(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	k := launch(t, data)
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo")
+	k.press("today")
+	k.press("study-all")
+	k.keys("Space", "4", "Space", "4")
+	k.see("You finished 2 reviews")
+	k.press("finish-study")
+	k.see("2 reviews today", "2 reviews in the last 26 weeks", "All caught up")
+
+	k.click("Geography")
+	k.addCards("Capital of Peru?", "Lima", "Capital of Kenya?", "Nairobi")
+	k.press("today")
+	k.press("study-all")
+	k.keys("Space", "4", "Space", "4")
+	k.see("You finished 2 reviews")
+	k.keys("U")
+	k.see("Capital of Kenya?", "Nairobi")
+	k.press("end-study")
+	k.see("3 reviews today", "3 reviews in the last 26 weeks", "1 card to study")
+	k.screenshot("01-today")
+
+	k.quit()
+	k = launch(t, data)
+	k.see("3 reviews today", "3 reviews in the last 26 weeks", "1 card to study")
+}
+
+// "When I leave a session, or start another, its ratings are final."
+func TestNothingToTakeBackAfterLeavingTheSession(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo", "Capital of Peru?", "Lima")
+	k.press("study-deck")
+	k.keys("Space", "4")
+	k.see("Capital of Japan?", "Undo rating")
+	k.keys("Escape")
+	k.see("Capital of France? Paris in 8d")
+	k.keys("U")
+	k.press("study-deck")
+	k.see("Capital of Japan?", "2 cards left")
+	k.dontSee("Undo rating")
+	k.keys("U")
+	k.see("Capital of Japan?", "2 cards left")
+	k.screenshot("01-new-session")
+
+	k.keys("Space", "4")
+	k.see("Capital of Peru?", "Undo rating")
+	k.keys("CmdOrCtrl+K") // straight into another session
+	k.typeText("study all")
+	k.keys("Enter")
+	k.see("Capital of Peru?", "1 card left")
+	k.dontSee("Undo rating")
+	k.keys("U")
+	k.see("Capital of Peru?", "1 card left")
+	k.press("end-study")
+	k.see("Capital of France? Paris in 8d", "Capital of Japan? Tokyo in 8d")
+}
+
+// "I deleted a card and rated another, both by mistake. In my small window I want
+// to see which button takes back which."
+func TestUserTellsUndoingARatingFromUndoingADeletion(t *testing.T) {
+	t.Parallel()
+	k := launch(t, smallWindow(t))
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo")
+	k.click("Delete card Capital of Japan?")
+	k.press("study-deck")
+	k.keys("Space", "4")
+	k.see("You finished 1 review", "Deleted card “Capital of Japan?”")
+	k.screenshot("01-both-offers")
+	k.apart("Undo rating", "End session", "0 cards left", "Well done", "Undo")
+
+	k.click("Undo rating")
+	k.see("Capital of France?", "Paris", "1 card left", "Deleted card “Capital of Japan?”")
+	k.screenshot("02-rating-taken-back")
+	k.keys("4")
+	k.see("You finished 1 review")
+	k.click("Undo")
+	k.see("You finished 1 review. There is more to study now: 1 card.", "Undo rating")
+	k.dontSee("Deleted card")
+	k.screenshot("03-card-restored")
 }
 
 // "I would rather type than look for buttons." Neither the palette nor the
@@ -403,6 +591,18 @@ func TestUserIsToldWhenTheLibraryCannotBeRead(t *testing.T) {
 	if want := "dialog: Kioku could not open your library | sqlite: no such table: reviews"; !strings.Contains(string(out), want) {
 		t.Errorf("the app did not show %q:\n%s", want, out)
 	}
+}
+
+// smallWindow returns a data folder in which the user left the window as small as
+// it gets.
+func smallWindow(t *testing.T) (dataDir string) {
+	t.Helper()
+	dataDir = t.TempDir()
+	state := `{"main": {"x": 0, "y": 40, "width": 760, "height": 520}}`
+	if err := os.WriteFile(filepath.Join(dataDir, "window-state.json"), []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dataDir
 }
 
 // addDeck creates a deck with cards, given as fronts and backs in turn, and
