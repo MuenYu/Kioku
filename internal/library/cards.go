@@ -25,14 +25,12 @@ func scanCard(r row) Card {
 	}}
 }
 
-// Cards lists the cards of a deck, newest first, whose front or back contains
-// search. An empty search matches every card.
-func (l *Library) Cards(deckID, search string) ([]Card, error) {
+// Cards lists the cards of a deck, newest first.
+func (l *Library) Cards(deckID string) ([]Card, error) {
 	return query(l, scanCard, `
 		SELECT `+cardColumns+` FROM cards c
-		WHERE c.deck_id = ?1 AND c.deleted_at IS NULL
-			AND (instr(lower(c.front), lower(?2)) OR instr(lower(c.back), lower(?2)))
-		ORDER BY c.id DESC`, deckID, clean(search))
+		WHERE c.deck_id = ? AND c.deleted_at IS NULL
+		ORDER BY c.id DESC`, deckID)
 }
 
 // Card returns one card.

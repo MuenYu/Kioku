@@ -326,9 +326,30 @@ func (k *kioku) typeText(text string) {
 	k.input(map[string]any{"type": "text", "text": text})
 }
 
-func (k *kioku) input(event map[string]any) {
+// write types into the focused field as a user does, key by key: only then
+// does the field format Markdown. A new line is the Enter key.
+func (k *kioku) write(text string) {
 	k.t.Helper()
-	if _, err := k.call("input", map[string]any{"events": []any{event}}); err != nil {
+	var events []map[string]any
+	for _, r := range text {
+		if r == '\n' {
+			events = append(events, map[string]any{"type": "key", "key": "Enter"})
+		} else {
+			events = append(events, map[string]any{"type": "text", "text": string(r)})
+		}
+	}
+	k.input(events...)
+}
+
+// clickAt clicks at a place in the window, whatever is there.
+func (k *kioku) clickAt(x, y float64) {
+	k.t.Helper()
+	k.input(map[string]any{"type": "click", "x": x, "y": y})
+}
+
+func (k *kioku) input(events ...map[string]any) {
+	k.t.Helper()
+	if _, err := k.call("input", map[string]any{"events": events}); err != nil {
 		k.t.Fatal(err)
 	}
 	k.settle()
@@ -342,22 +363,73 @@ func (k *kioku) settle() {
 	}
 }
 
+// windowWidth returns the width of the window's content, in the unit of Bounds.
+func (k *kioku) windowWidth() float64 {
+	k.t.Helper()
+	result, err := k.call("windows", nil)
+	if err != nil {
+		k.t.Fatal(err)
+	}
+	var list struct {
+		Windows []struct{ ContentBounds struct{ Width float64 } }
+	}
+	if err := json.Unmarshal(result, &list); err != nil || len(list.Windows) != 1 {
+		k.t.Fatalf("want one window: %s, %v", result, err)
+	}
+	return list.Windows[0].ContentBounds.Width
+}
+
+// field returns the field with a key, once it is there.
+func (k *kioku) field(key string) node {
+	k.t.Helper()
+	var field node
+	k.until("the field "+key, func() error {
+		for _, n := range k.nodes() {
+			if n.Key == key {
+				field = n
+				return nil
+			}
+		}
+		return fmt.Errorf("it is not there")
+	})
+	return field
+}
+
+// reads fails unless the field with a key holds exactly this text. Formatting is
+// not part of it, but marks that did not become formatting are.
+func (k *kioku) reads(key, text string) {
+	k.t.Helper()
+	k.until(fmt.Sprintf("%s to read %q", key, text), func() error {
+		if got := k.field(key).Value; got != text {
+			return fmt.Errorf("it reads %q", got)
+		}
+		return nil
+	})
+}
+
 // screenshot saves what the window shows as artifacts/<test>/<name>.png.
 func (k *kioku) screenshot(name string) {
+	k.t.Helper()
+	picture := k.capture()
+	if err := os.MkdirAll(k.shots, 0o755); err != nil {
+		k.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(k.shots, name+".png"), picture, 0o644); err != nil {
+		k.t.Fatal(err)
+	}
+}
+
+// capture returns what the window shows, as a PNG.
+func (k *kioku) capture() []byte {
 	k.t.Helper()
 	k.settle()
 	result, err := k.call("capture", nil)
 	if err != nil {
 		k.t.Fatal(err)
 	}
-	var image struct{ PNG []byte }
-	if err := json.Unmarshal(result, &image); err != nil {
+	var picture struct{ PNG []byte }
+	if err := json.Unmarshal(result, &picture); err != nil {
 		k.t.Fatal(err)
 	}
-	if err := os.MkdirAll(k.shots, 0o755); err != nil {
-		k.t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(k.shots, name+".png"), image.PNG, 0o644); err != nil {
-		k.t.Fatal(err)
-	}
+	return picture.PNG
 }

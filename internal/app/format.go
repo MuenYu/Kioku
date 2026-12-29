@@ -30,11 +30,24 @@ func count(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-var markdownMarks = strings.NewReplacer("#", "", "*", "", "`", "", "\n", " ")
-
-// firstLine is a card's side as one line of plain text, for lists.
+// firstLine is a card's side as one line of plain text, for lists: what the
+// user reads on the card, without the formatting.
 func firstLine(markdown string) string {
-	return strings.Join(strings.Fields(markdownMarks.Replace(markdown)), " ")
+	var b strings.Builder
+	for _, paragraph := range readMarkdown(markdown).Paragraphs() {
+		for _, run := range paragraph.Runs {
+			if image := run.Attributes.Attachment; image != nil {
+				b.WriteString(image.Name)
+			} else {
+				b.WriteString(run.Text)
+			}
+		}
+		b.WriteByte(' ')
+	}
+	if line := strings.Join(strings.Fields(b.String()), " "); line != "" {
+		return line
+	}
+	return markdown // such as a rule, which has no text but must not look like an empty card
 }
 
 func greeting(now time.Time) string {

@@ -92,6 +92,12 @@ func wantText(t *testing.T, tt *ui.Tester, texts ...string) {
 	}
 }
 
+// field returns what a text field reads.
+func field(tt *ui.Tester, label string) string {
+	info, _ := tt.AccessByRole(ui.RoleTextField, label)
+	return info.Value
+}
+
 // "Easy says 8 days. I leave Kioku open, and want it to ask me then, not before."
 func TestCardIsAskedAgainWhenItsButtonSaid(t *testing.T) {
 	tt := newTester(t)
@@ -188,5 +194,132 @@ func TestWaitingTimesAreShortAndReadable(t *testing.T) {
 		if got := shortDuration(wait); got != want {
 			t.Errorf("a wait of %v reads %q, want %q", wait, got, want)
 		}
+	}
+}
+
+// "I open a card I wrote long ago and correct its answer. The question must stay
+// just as it is stored: Kioku may not write it anew in its own notation."
+func TestOnlyTheSideThatWasChangedIsWrittenAnew(t *testing.T) {
+	const front = "* a\n* b\n\n---\n\nsee[^1] \\(y\\)\n\n[^1]: note"
+	lib, err := library.Open(filepath.Join(t.TempDir(), "kioku.db"), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lib.Close()
+	deck, err := lib.CreateDeck("Geography")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, err := lib.AddCard(deck.ID, front, "The answer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.View, 1040, 720)
+	defer tt.Close()
+	wantStored := func(back string) {
+		t.Helper()
+		got, err := lib.Card(card.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Front != front || got.Back != back {
+			t.Errorf("the library has %q and %q, want %q and %q", got.Front, got.Back, front, back)
+		}
+	}
+
+	const row = "a b see[1] (y) [1] note"
+	click(t, tt, "Geography", row, "Save")
+	wantStored("The answer")
+
+	click(t, tt, row)
+	tt.Type("x") // and taken back
+	tt.Key(0, ui.KeyBackspace)
+	tt.Key(0, ui.KeyTab)
+	tt.Type("s")
+	click(t, tt, "Save")
+	wantStored("The answers")
+}
+
+// "Saving failed. I want to be told, and to still have what I wrote."
+func TestTextIsKeptWhenSavingFails(t *testing.T) {
+	tt, broken, _ := newFaultyTester(t, "Capital of France?")
+	click(t, tt, "Geography", "Capital of France?")
+	tt.Type(" Really?")
+	broken("CREATE TRIGGER full BEFORE UPDATE ON cards BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+	click(t, tt, "Save")
+	wantText(t, tt, "Something went wrong")
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	wantText(t, tt, "Discard what you wrote?")
+	click(t, tt, "Keep editing")
+	if got := field(tt, "Front"); got != "Capital of France? Really?" {
+		t.Errorf("the field reads %q", got)
+	}
+	broken("DROP TRIGGER full")
+	click(t, tt, "Save")
+	wantText(t, tt, "Capital of France? Really?")
+	if tt.HasText("Edit card") {
+		t.Error("the card was not saved")
+	}
+}
+
+// "I paste what I copied elsewhere." Not in e2e/: it would replace what the
+// person running the tests has copied.
+func TestPastedMarkdownIsFormatted(t *testing.T) {
+	for _, test := range []struct{ name, before, copied, field string }{
+		{"Markdown", "", "# Paris\n\n- on the **Seine**", "Paris\non the Seine"},
+		{"text without marks", "", "Paris\non the Seine", "Paris\non the Seine"},
+		{"Markdown into code", "```\n", "# not a heading", "# not a heading"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for way, paste := range map[string]func(tt *ui.Tester){
+				"by key":  func(tt *ui.Tester) { tt.Key(ui.Cmd, ui.KeyV) },
+				"by menu": func(tt *ui.Tester) { tt.Command("paste") },
+			} {
+				tt := newTester(t)
+				click(t, tt, "Geography", "Add card")
+				for _, r := range test.before {
+					if r == '\n' {
+						tt.Key(0, ui.KeyEnter)
+					} else {
+						tt.Type(string(r))
+					}
+				}
+				tt.SetClipboard(test.copied)
+				paste(tt)
+				tt.Frame()
+				if got := field(tt, "Front"); got != test.field {
+					t.Errorf("%s: the field reads %q, want %q", way, got, test.field)
+				}
+			}
+		})
+	}
+}
+
+// "I write Chinese with Pinyin." The input method shows the letters first, then
+// puts the characters in their place.
+func TestInputMethodWritesIntoFormattedText(t *testing.T) {
+	tt := newTester(t)
+	click(t, tt, "Geography", "Add card")
+	for _, r := range "# " {
+		tt.Type(string(r))
+	}
+	tt.Compose("bali", 4)
+	tt.Compose("巴黎", 2)
+	tt.Type("巴黎")
+	tt.Frame()
+	if got := field(tt, "Front"); got != "巴黎" {
+		t.Errorf("the field reads %q", got)
+	}
+	click(t, tt, "Add card")
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	wantText(t, tt, "巴黎")
+	if tt.HasText("Discard what you wrote?") {
+		t.Error("asked about a card that was added")
 	}
 }

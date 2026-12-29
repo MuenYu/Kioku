@@ -18,6 +18,14 @@ MyGo's SQLite plugin comes prebuilt for every platform we aim at. IDs are UUIDv7
 that collections from two devices could be merged one day. For the same reason deleting only marks a row, and
 reviews are append-only: a card's schedule can always be computed again from them.
 
+## Cards are Markdown, written as formatted text
+
+The library stores Markdown, which outlives any editor. The fields show it as formatted text with MyGo's `richtext`,
+so there is no preview. Reading and writing Markdown changes some of its notation, and leaves out what the editor
+does not know, such as a `---` line. So a side is only written anew if its text was changed.
+
+Tab goes to the next field, also in a list, where the editor alone would indent: ⌘] and ⌘[ do that.
+
 ## Undoing a rating adds a row
 
 While a study session lasts, the user can undo its ratings, the latest first. The review stays, and a row in
