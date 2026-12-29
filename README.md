@@ -54,3 +54,7 @@ The app then follows the language of the Mac. MyGo brings its own texts, such as
 | `e2e` | End-to-end tests that drive the built app from outside |
 
 [docs/decisions.md](docs/decisions.md) says why it is built this way. Agents start with [AGENTS.md](AGENTS.md).
+
+## License
+
+[MIT](LICENSE). The icons in `internal/app/icons` are from Lucide and have [their own license](internal/app/icons/LICENSE).
