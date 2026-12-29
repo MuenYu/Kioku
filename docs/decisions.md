@@ -5,7 +5,7 @@ What was chosen, and why. To change one, change it here in the same pull request
 ## One Go process, with a native interface
 
 The interface is MyGo's native UI (Go, drawn on the GPU), not a web page. That keeps the project in one language,
-makes the app small, and needs no cgo, so the same code can be built for Windows, Linux, iOS and Android later.
+makes the app small, and needs no cgo of our own. MyGo also builds for iOS, so an iPhone app can share the code.
 
 The backend is a Go package in the same process, not a server: everything works offline and there is nothing to
 deploy. `internal/library` does not depend on the interface.
@@ -59,11 +59,26 @@ They will be designed separately, later. A working prototype, sandboxed JavaScri
 It has a known flaw: `onRender` and `onReview` register the hook before they check the permission, so a plugin that
 catches the exception still gets the cards. A future design must check first.
 
-## Local first; a sync server later
+## Apple devices only
 
-The app always reads and writes its local data first, and works offline. The future sync server is a separate
-service in Go on AWS, planned as Lambda with DynamoDB to keep the cost of infrastructure as low as possible.
-Cloudflare only manages the domain. This replaces an earlier plan for Cloudflare Workers in TypeScript.
+Kioku is for macOS now and for iOS later. Its user has only Apple devices, and sync will depend on iCloud, so Windows,
+Linux and Android are not planned. That saves building, testing and maintaining what nobody would use.
+
+## Local first; sync through iCloud later
+
+The app always reads and writes its local SQLite file first, and works offline and without iCloud. Sync is not built
+yet. It will exchange changes between devices through CloudKit, in the user's private database, so there is no server or
+sign-in of our own to build, run and pay for. This replaces the plan for a sync server in Go on AWS.
+
+- **Rows, not the file.** The database file never goes into iCloud Drive, which cannot merge two devices' changes and
+  could damage a database in use.
+- **Reviews and their undos sync; schedules do not.** Each device computes a card's schedule again from its reviews, so
+  that studying on two devices offline loses nothing.
+- **Sync is not a backup:** a mistake reaches every device. Backup and export come first.
+
+What it costs: CloudKit needs a paid Apple Developer Program membership, which an iCloud+ subscription does not include.
+It is reached from Swift, the one planned exception to Go alone, kept behind a Go interface. Apple's `CKSyncEngine`, the
+likely way in, needs macOS 14 and iOS 17; Kioku itself runs on macOS 13 until then.
 
 ## For one user, without Anki data
 

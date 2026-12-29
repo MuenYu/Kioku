@@ -1,11 +1,15 @@
 # Kioku
 
 Kioku (記憶, "memory") is a flashcard app that asks about each card just before you would forget it. It is a
-modern take on Anki: calm to look at and quick to use. It runs on macOS; other platforms come later.
+modern take on Anki: calm to look at and quick to use.
 
 - **Study** with the [FSRS](https://github.com/open-spaced-repetition) scheduler, by mouse or keyboard
   (Space reveals, 1–4 rate, U undoes a rating).
 - **Write** cards in Markdown, which turns into formatted text as you type.
+
+**Kioku is for Apple devices only.** It runs on macOS today, and an iPhone app is planned. Your cards will sync between
+your devices through iCloud, which is why Windows, Linux and Android are not supported and not planned. Sync is not
+built yet: for now, your cards stay on your Mac.
 
 It is written in Go alone, interface included, with [MyGo](https://mygo.run). AI agents write the code; a human
 sets the direction.
