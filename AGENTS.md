@@ -23,8 +23,7 @@ changing how something is built. For MyGo itself, run `go tool mygo skills`.
    blocking, the required checks (`check`, `e2e`, `build`, `title`) pass, the branch is up to date with `main`, and
    the evidence is in the pull request. A new commit needs another review.
 7. Bring a branch up to date with `git rebase origin/main` and `git push --force-with-lease`; never merge `main` into
-   it. The new head needs green checks and a review, like any new commit. Never force-push `main` or `evidence`, which
-   keeps the images of older pull requests.
+   it. The new head needs green checks and a review, like any new commit. Never force-push `main`.
 
 ## Rules
 
