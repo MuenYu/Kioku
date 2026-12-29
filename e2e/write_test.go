@@ -29,8 +29,9 @@ func TestFormattingShowsWhereTheUserWritesAndStudies(t *testing.T) {
 		t.Helper()
 		k.reads("card-front", "Paris\nParis\nParis\nParis") // no marks
 		k.reads("card-back", "Tokyo\nTokyo\nTokyo\nTokyo")
-		k.click("Back") // away from the front, whose text cursor would be in the picture
-		k.keys("Tab")
+		back := k.field("card-back").Bounds
+		k.clickAt(back.X+back.Width/2, back.Y+back.Height/2)
+		k.keys("Tab") // out of the fields, whose text cursor would be in the picture
 		wantFormatted(t, "the front's field", k.lines(k.field("card-front")))
 		wantFormatted(t, "the back's field", k.lines(k.field("card-back")))
 	}

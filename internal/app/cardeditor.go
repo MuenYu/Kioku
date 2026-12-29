@@ -1,6 +1,7 @@
 package app
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -163,11 +164,42 @@ func pasteMarkdown(c *ui.Context, doc *richtext.Document) bool {
 	}
 	copied := c.Clipboard().Text()
 	text := readMarkdown(copied)
-	if slices.Equal(strings.Fields(text.String()), strings.Fields(copied)) {
-		return false // no marks: the editor keeps its lines
+	if !isFormatted(copied, text) {
+		return false // the editor keeps its lines
 	}
-	doc.Insert(text)
+	doc.Edit(func(e *richtext.Edit) {
+		anchor, caret := e.Selection()
+		start, end := min(anchor, caret), max(anchor, caret)
+		e.Replace(start, end, text)
+		end = start + text.Len()
+		// An empty last line takes the style of where it is put, and would drop
+		// out of its block of code.
+		if from, to := e.Text().ParagraphRange(end); from == to {
+			e.FormatParagraphs(end, end, func(p *richtext.ParagraphStyle) { *p = text.ParagraphStyleAt(text.Len()) })
+		}
+		e.Select(end, end)
+	})
 	return true
+}
+
+// indentedBelowText finds a line that is indented right below one that is not.
+// To Markdown it goes on with that line, so its indentation means nothing.
+var indentedBelowText = regexp.MustCompile(`(?m)^\S.*\n( {4}|\t)`)
+
+// isFormatted tells whether reading source as Markdown, which gave text, found
+// any formatting.
+func isFormatted(source string, text richtext.Text) bool {
+	if !slices.Equal(strings.Fields(text.String()), strings.Fields(source)) {
+		return true // the marks are gone
+	}
+	// Only code can be marked by nothing but its indentation. Program text that
+	// was not written as Markdown is indented too, and would lose its lines.
+	for _, paragraph := range text.Paragraphs() {
+		if paragraph.Style.CodeBlock {
+			return !indentedBelowText.MatchString(source)
+		}
+	}
+	return false
 }
 
 // fieldTheme gives a field the proportions of the card in a study session. Its

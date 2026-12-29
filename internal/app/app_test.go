@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -273,6 +274,9 @@ func TestPastedMarkdownIsFormatted(t *testing.T) {
 	for _, test := range []struct{ name, before, copied, field string }{
 		{"Markdown", "", "# Paris\n\n- on the **Seine**", "Paris\non the Seine"},
 		{"text without marks", "", "Paris\non the Seine", "Paris\non the Seine"},
+		{"code within Markdown", "", "In Go:\n\n    x := 1\n\n        y := 2", "In Go:\nx := 1\n\n    y := 2"},
+		{"a program, not Markdown", "", "class A:\n    x = 1\n\n    y = 2", "class A:\n    x = 1\n\n    y = 2"},
+		{"text without marks but with a gap", "", "Paris\n\non the Seine", "Paris\n\non the Seine"},
 		{"Markdown into code", "```\n", "# not a heading", "# not a heading"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -295,6 +299,37 @@ func TestPastedMarkdownIsFormatted(t *testing.T) {
 				if got := field(tt, "Front"); got != test.field {
 					t.Errorf("%s: the field reads %q, want %q", way, got, test.field)
 				}
+				tt.Key(ui.Cmd, ui.KeyZ) // it was the wrong text
+				tt.Frame()
+				if got := field(tt, "Front"); got != "" {
+					t.Errorf("%s: after undoing it the field reads %q", way, got)
+				}
+			}
+		})
+	}
+}
+
+// "I paste code. When I study, it must be code, line by line as I copied it."
+func TestPastedCodeIsCodeInStudy(t *testing.T) {
+	for _, test := range []struct{ name, copied, code string }{
+		{"indented", "    x := 1\n\n    if x > 0 {\n        y := 2\n    }", "x := 1\n\nif x > 0 {\n    y := 2\n}\n"},
+		{"fenced", "```go\n\nx := 1\n\n\n  # literal\n\ty\n\n\n```", "\nx := 1\n\n\n  # literal\n\ty\n\n\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tt, _, _ := newFaultyTester(t) // no other card
+			click(t, tt, "Geography", "Add card")
+			tt.Type("Read this")
+			tt.Key(0, ui.KeyTab)
+			tt.SetClipboard(test.copied)
+			tt.Key(ui.Cmd, ui.KeyV)
+			click(t, tt, "Add card", "Done", "Read this") // and open it again
+			if got, want := field(tt, "Back"), strings.TrimSuffix(test.code, "\n"); got != want {
+				t.Errorf("the field reads %q, want %q", got, want)
+			}
+			tt.Type("!") // a changed front must not matter
+			click(t, tt, "Save", "Study", "Show answer", "Copy code")
+			if got := tt.Clipboard(); got != test.code {
+				t.Errorf("the code in study is %q, want %q", got, test.code)
 			}
 		})
 	}

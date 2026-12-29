@@ -16,6 +16,7 @@ type line struct {
 	height int     // of its letters
 	left   int     // where it starts
 	ink    float64 // how much darker or lighter than the background it is, in all
+	parts  []int   // the widths of what a gap wider than between letters sets apart
 }
 
 // lines finds the lines of text inside an element. Something as faint as a border
@@ -37,12 +38,15 @@ func (k *kioku) lines(n node) []line {
 	background := light(left, top)
 
 	var found []line
+	var columns []map[int]bool // where each line has ink
 	inLine := false
 	for y := top; y < bottom; y++ {
 		first, ink := -1, 0.0
+		var row []int
 		for x := left; x < right; x++ {
 			if d := max(light(x, y)-background, background-light(x, y)); d > 0.25 {
 				ink += d
+				row = append(row, x)
 				if first < 0 {
 					first = x
 				}
@@ -54,12 +58,34 @@ func (k *kioku) lines(n node) []line {
 		}
 		if !inLine {
 			found = append(found, line{left: first})
+			columns = append(columns, map[int]bool{})
 			inLine = true
 		}
 		l := &found[len(found)-1]
 		l.height++
 		l.ink += ink
 		l.left = min(l.left, first)
+		for _, x := range row {
+			columns[len(columns)-1][x] = true
+		}
+	}
+	gap := int(4 * scale)
+	for i := range found {
+		start, last := -1, -1
+		for x := left; x < right; x++ {
+			if !columns[i][x] {
+				continue
+			}
+			if start >= 0 && x-last > gap {
+				found[i].parts = append(found[i].parts, last-start+1)
+				start = -1
+			}
+			if start < 0 {
+				start = x
+			}
+			last = x
+		}
+		found[i].parts = append(found[i].parts, last-start+1)
 	}
 	return found
 }
@@ -78,7 +104,9 @@ func wantFormatted(t *testing.T, where string, lines []line) {
 	if bold.ink < 1.1*plain.ink || bold.height > plain.height+2 {
 		t.Errorf("%s: the bold word is not bolder than the plain one: %+v, %+v", where, bold, plain)
 	}
-	if item.left < plain.left+3 || item.ink < plain.ink {
+	// A small dot, then the word.
+	if item.left < plain.left+3 || len(plain.parts) != 1 || len(item.parts) != 2 || item.parts[0] > plain.height ||
+		item.parts[1] < plain.parts[0]-2 || item.parts[1] > plain.parts[0]+2 {
 		t.Errorf("%s: the item has no bullet before it: %+v, %+v", where, item, plain)
 	}
 }
