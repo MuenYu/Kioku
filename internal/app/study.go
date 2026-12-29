@@ -121,7 +121,7 @@ func (a *App) studyDone(step *studyCard) {
 				ui.Icon(iconCheck).Style(s.Width(32), s.Height(32), s.TextColor(s.Palette.Accent))
 			})
 		ui.Text("Well done").Style(title)
-		ui.Text("You reviewed " + count(step.answered, "card") + ". Come back when the next ones are due.").Style(muted)
+		ui.Text("You finished " + count(step.answered, "review") + ". Come back when the next ones are due.").Style(muted)
 		ui.PrimaryButton("Done").Key("finish-study").Style(s.Margin(12, 0, 0, 0), s.Padding(10, 28)).OnClick(a.endStudy)
 	})
 }

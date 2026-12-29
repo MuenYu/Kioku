@@ -7,7 +7,6 @@ package app
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -40,6 +39,7 @@ type App struct {
 	paletteOn  *ui.Signal[bool]
 	deckEditor *ui.Signal[*deckDraft]
 	cardEditor *ui.Signal[*cardDraft]
+	deleted    *ui.Signal[*deletion] // the latest one the user can undo
 
 	window *ui.Context // set while the window is open
 }
@@ -57,6 +57,7 @@ func New(lib *library.Library) (*App, error) {
 		paletteOn:  ui.NewSignal(false),
 		deckEditor: ui.NewSignal[*deckDraft](nil),
 		cardEditor: ui.NewSignal[*cardDraft](nil),
+		deleted:    ui.NewSignal[*deletion](nil),
 	}
 	if err := a.recount(); err != nil {
 		return nil, err
@@ -101,15 +102,6 @@ func (a *App) toast(message string) {
 	if a.window != nil {
 		a.window.Toast(message)
 	}
-}
-
-// offerUndo says what was deleted, with a button to undo it. It stays until the
-// user closes it: once it is gone, nothing in the app can bring this back.
-func (a *App) offerUndo(message string, undo func() error) {
-	a.window.AddToast(ui.Toast{Title: message, Timeout: -1, Action: "Undo", OnAction: func() {
-		a.report(undo())
-		a.refresh()
-	}})
 }
 
 // report shows an error to the user, and tells whether there was none.
@@ -183,7 +175,7 @@ func (a *App) deleteDeck(d library.Deck) {
 	}
 	a.goTo(pageToday)
 	a.refresh()
-	a.offerUndo(fmt.Sprintf("Deleted “%s”", d.Name), func() error { return a.lib.RestoreDeck(d.ID) })
+	a.offerUndo("deck", d.Name, func() error { return a.lib.RestoreDeck(d.ID) })
 }
 
 // Cards
@@ -223,7 +215,7 @@ func (a *App) deleteCard(c library.Card) {
 		return
 	}
 	a.refresh()
-	a.offerUndo("Card deleted", func() error { return a.lib.RestoreCard(c.ID) })
+	a.offerUndo("card", firstLine(c.Front), func() error { return a.lib.RestoreCard(c.ID) })
 }
 
 // Study
@@ -235,7 +227,7 @@ type studyCard struct {
 	card      library.Card
 	intervals map[library.Rating]string
 	revealed  *ui.Signal[bool]
-	answered  int  // cards rated so far in this session
+	answered  int  // ratings so far in this session
 	done      bool // nothing is left; card is empty
 }
 

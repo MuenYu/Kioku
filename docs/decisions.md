@@ -47,8 +47,8 @@ Kioku is for one user. It does not import or export Anki data.
 ## What comes next
 
 After the MVP: backup and export. Later: global settings, including a daily limit of new cards, and a view for
-restoring older deletions. Until then a deletion can be undone from its message, which stays until the user closes it
-or quits.
+restoring older deletions. Until then the app offers to undo each deletion, the latest first, until the user
+dismisses the offer or quits.
 
 ## End-to-end tests drive the real binary
 

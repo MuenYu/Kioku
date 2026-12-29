@@ -19,17 +19,23 @@ func (a *App) View() {
 	a.recountEveryMinute()
 
 	studying := ui.NewMemo(func() bool { return a.study.Get() != nil })
-	ui.Show(studying, a.studyView, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
-			a.sidebar()
-			ui.Column().Style(s.Grow(1), s.Background(s.Palette.Background)).Children(func() {
-				ui.Row().DragWindow().Style(s.Height(44), s.NoShrink(true))
-				ui.DynamicOn(a.page.Get, a.pageView)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
+			ui.Show(studying, a.studyView, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+					a.sidebar()
+					ui.Column().Style(s.Grow(1), s.Background(s.Palette.Background)).Children(func() {
+						ui.Row().DragWindow().Style(s.Height(44), s.NoShrink(true))
+						ui.DynamicOn(a.page.Get, a.pageView)
+					})
+				})
 			})
 		})
+		a.undoBar()
 	})
 
-	toasts()
+	// At the top, clear of the rating buttons of a study session.
+	ui.ToastViewport(func(v ui.Element) { v.Style(s.Margin(60, s.AutoMargin, s.AutoMargin, s.AutoMargin)) })
 	a.deckDialog()
 	a.cardDialog()
 	a.commandPalette()

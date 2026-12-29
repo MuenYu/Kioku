@@ -56,7 +56,7 @@ func TestNewUserWritesCardsStudiesThemAndFindsThemAfterARestart(t *testing.T) {
 	k.press("rate-Easy")
 	k.see("Capital of Japan?", "1 card left")
 	k.keys("Space", "4") // the same, with the keyboard
-	k.see("Well done", "You reviewed 2 cards")
+	k.see("Well done", "You finished 2 reviews")
 	k.screenshot("07-done")
 	k.press("finish-study")
 
@@ -93,10 +93,45 @@ func TestForgottenCardComesBackBeforeTheSessionEnds(t *testing.T) {
 	k.screenshot("03-forgotten-card-again")
 	k.press("show-answer")
 	k.press("rate-Easy")
-	k.see("Well done")
+	k.see("Well done", "You finished 3 reviews")
 	k.screenshot("04-done")
 	k.press("finish-study")
 	k.see("All caught up", "3 reviews today")
+}
+
+// "I rate how well I remembered, by key or by mouse, and each card should wait
+// as long as the button I chose said."
+func TestEachRatingWaitsAsLongAsItsButtonSaid(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo",
+		"Capital of Peru?", "Lima", "Capital of Kenya?", "Nairobi")
+	k.press("study-deck")
+	for _, card := range []struct{ question, key string }{
+		{"Capital of France?", "1"}, {"Capital of Japan?", "2"}, {"Capital of Peru?", "3"}, {"Capital of Kenya?", "4"},
+	} {
+		k.see(card.question)
+		k.keys("Space")
+		k.see("Again, 1m", "Hard, 6m", "Good, 10m", "Easy, 8d")
+		k.keys(card.key)
+	}
+	k.press("end-study")
+	k.see("Capital of France? Paris in 1m", "Capital of Japan? Tokyo in 6m",
+		"Capital of Peru? Lima in 10m", "Capital of Kenya? Nairobi in 8d")
+	k.screenshot("01-rated-by-key")
+
+	k.addDeck("Music", "Strings on a violin?", "Four", "Keys on a piano?", "88")
+	k.press("study-deck")
+	k.see("Strings on a violin?")
+	k.click("Show answer")
+	k.screenshot("02-choose-a-rating")
+	k.click("Hard, 6m")
+	k.see("Keys on a piano?")
+	k.click("Show answer")
+	k.click("Good, 10m")
+	k.press("end-study")
+	k.see("Strings on a violin? Four in 6m", "Keys on a piano? 88 in 10m")
+	k.screenshot("03-rated-by-mouse")
 }
 
 // "I made mistakes in a card and in a deck's name. I want to find the card and
@@ -161,18 +196,18 @@ func TestUserTakesBackDeletions(t *testing.T) {
 	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo")
 
 	k.click("Delete card Capital of France?")
-	k.see("Card deleted")
-	k.dontSee("Capital of France?")
+	k.see("Deleted card “Capital of France?”")
+	k.dontSee("Capital of France? Paris")
 	k.screenshot("01-card-deleted")
 	k.click("Undo")
 	k.see("Capital of France? Paris")
-	k.dontSee("Card deleted")
+	k.dontSee("Deleted")
 	k.screenshot("02-card-restored")
 
 	k.click("Delete deck")
-	k.see("Deleted “Geography”", "1 card to study")
+	k.see("Deleted deck “Geography”", "1 card to study")
 	k.screenshot("03-deck-deleted")
-	k.press("study-all") // Undo waits while the user goes on
+	k.press("study-all") // the offer waits while the user goes on
 	k.see("Strings on a violin?", "1 card left")
 	k.press("end-study")
 	k.click("Undo")
@@ -192,6 +227,74 @@ func TestUserTakesBackDeletions(t *testing.T) {
 	k.see("Capital of France? Paris")
 	k.dontSee("Capital of Japan?")
 	k.screenshot("05-after-restart")
+}
+
+// "I deleted several cards, and one of them was a mistake."
+func TestUserTakesBackTheRightOneOfSeveralDeletions(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo", "Capital of Peru?", "Lima")
+	k.click("Delete card Capital of France?")
+	k.click("Delete card Capital of Japan?")
+	k.click("Delete card Capital of Peru?")
+	k.see("No cards yet", "Deleted card “Capital of Peru?”")
+	k.screenshot("01-latest-deletion")
+
+	k.click("Dismiss") // Peru was meant
+	k.see("Deleted card “Capital of Japan?”")
+	k.screenshot("02-the-one-before")
+	k.click("Undo")
+	k.see("Capital of Japan? Tokyo", "Deleted card “Capital of France?”")
+	k.dontSee("Capital of France? Paris")
+	k.dontSee("Capital of Peru?")
+	k.screenshot("03-only-that-one-is-back")
+}
+
+// "My window is small. While I can still undo, I want to go on with my work."
+func TestOfferToUndoIsNotInTheWayInASmallWindow(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	// The window as the user left it: as small as it gets.
+	state := `{"main": {"x": 0, "y": 40, "width": 760, "height": 520}}`
+	if err := os.WriteFile(filepath.Join(data, "window-state.json"), []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	k := launch(t, data)
+	long := strings.TrimSpace(strings.Repeat("Everything about the capitals of the world ", 8))
+	question := "Which city on the Seine has been the capital of France for most of its history, " +
+		"and is known for its museums, its bridges and its cafés?"
+	answer := "Paris. It has been the capital since the Middle Ages, though the government sat in Versailles, " +
+		"in Bordeaux and in Vichy for a time."
+	k.addDeck("Geography", question, answer)
+	k.addDeck(long, "Any card?", "Yes")
+	k.click("Delete deck")
+	offer := "Deleted deck “" + long + "”"
+	k.see(offer)
+	k.click("Geography")
+	k.see(question + " " + answer)
+	k.screenshot("01-deck")
+
+	k.click("New deck")
+	k.see("Deck name")
+	k.keys("Escape")
+	k.click("Commands")
+	k.see("Go to Today")
+	k.keys("Escape")
+
+	k.click("Study")
+	k.see(question, "Undo")
+	k.click("Show answer")
+	k.see(answer)
+	k.screenshot("02-study")
+	for _, part := range []string{offer, "Undo", "Dismiss"} {
+		k.apart(part, question, answer)
+	}
+	k.click("Easy, 8d")
+	k.see("Well done")
+	k.click("Done")
+	k.press("today")
+	k.click("Undo")
+	k.see("Everything about", "1 card to study")
 }
 
 // "I would rather type than look for buttons." Neither the palette nor the
@@ -233,10 +336,12 @@ func TestUserGetsAroundWithTheCommandPalette(t *testing.T) {
 	k.typeText("study all")
 	k.keys("Enter")
 	k.see("Water boils at?", "1 card left")
+	k.screenshot("04-study")
 }
 
 // "My library is damaged. I want to be told, not shown an empty app." Always
-// headless: nothing here can close the native dialog.
+// headless, where the app prints the dialogs it showed: nothing here can read
+// or close a native one.
 func TestUserIsToldWhenTheLibraryCannotBeRead(t *testing.T) {
 	t.Parallel()
 	data := t.TempDir()
@@ -260,8 +365,11 @@ func TestUserIsToldWhenTheLibraryCannotBeRead(t *testing.T) {
 	if ctx.Err() != nil {
 		t.Fatalf("the app kept running:\n%s", out)
 	}
-	if err != nil || !strings.Contains(string(out), "no such table: reviews") {
-		t.Fatalf("the app ended with %v:\n%s", err, out)
+	if err != nil {
+		t.Errorf("the app did not end cleanly: %v", err)
+	}
+	if want := "dialog: Kioku could not open your library | sqlite: no such table: reviews"; !strings.Contains(string(out), want) {
+		t.Errorf("the app did not show %q:\n%s", want, out)
 	}
 }
 

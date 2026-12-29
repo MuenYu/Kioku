@@ -256,12 +256,12 @@ func (k *kioku) press(key string) {
 	k.act(key, map[string]any{"action": "press"})
 }
 
-// click moves the pointer to what is labeled exactly so and clicks it. If a
-// button and a text say the same, it clicks the button.
-func (k *kioku) click(label string) {
+// find waits for the element labeled exactly so. If a button and a text say the
+// same, it is the button.
+func (k *kioku) find(label string) node {
 	k.t.Helper()
 	var target node
-	k.until(fmt.Sprintf("%q to click", label), func() error {
+	k.until(fmt.Sprintf("%q to show", label), func() error {
 		found := false
 		for _, n := range k.nodes() {
 			if n.Label == label && (!found || n.Role == "button") {
@@ -269,12 +269,31 @@ func (k *kioku) click(label string) {
 			}
 		}
 		if !found {
-			return fmt.Errorf("it does not show")
+			return fmt.Errorf("it does not")
 		}
 		return nil
 	})
-	b := target.Bounds
+	return target
+}
+
+// click moves the pointer to what is labeled exactly so and clicks there. As
+// for a user, the click goes to whatever covers it.
+func (k *kioku) click(label string) {
+	k.t.Helper()
+	b := k.find(label).Bounds
 	k.input(map[string]any{"type": "click", "x": b.X + b.Width/2, "y": b.Y + b.Height/2})
+}
+
+// apart fails if what is labeled so shares any space with one of the others.
+func (k *kioku) apart(label string, others ...string) {
+	k.t.Helper()
+	a := k.find(label).Bounds
+	for _, other := range others {
+		b := k.find(other).Bounds
+		if a.X < b.X+b.Width && b.X < a.X+a.Width && a.Y < b.Y+b.Height && b.Y < a.Y+a.Height {
+			k.t.Errorf("%q and %q overlap: %v and %v", label, other, a, b)
+		}
+	}
 }
 
 // fill replaces the text of the field with a key.
