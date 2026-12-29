@@ -1,0 +1,92 @@
+package app
+
+import (
+	"fmt"
+	"reflect"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/MuenYu/kioku/internal/library"
+)
+
+// deckView is a deck's page: its counts, its actions and its cards.
+func (a *App) deckView(id string) {
+	deck := func() library.Deck { return a.deck(id) }
+	search := ui.NewSignal("")
+	cards := ui.NewMemoFunc(func() []library.Card {
+		a.revision.Get()
+		list, err := a.lib.Cards(id, search.Get())
+		if err != nil {
+			return nil // the change that failed was reported already
+		}
+		return list
+	}, func(x, y []library.Card) bool { return reflect.DeepEqual(x, y) })
+
+	ui.Shortcut(ui.Shift|ui.Cmd, ui.KeyN, func() { a.newCard(id) })
+	ui.Column().Style(pageStyle).Children(func() {
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.Text(func() string { return deck().Name }).Style(title, s.Grow(1), s.SingleLine(true))
+			iconButton(iconEdit, "Rename deck", func() { a.renameDeck(deck()) })
+			iconButton(iconDelete, "Delete deck", func() { a.deleteDeck(deck()) })
+		})
+		ui.Row().Style(s.Gap(14), s.Align(s.Stretch)).Children(func() {
+			stat("To study", func() int { return deck().Due }, s.Palette.Accent)
+			stat("New", func() int { return deck().New }, s.Palette.Text)
+			stat("Total", func() int { return deck().Total }, s.Palette.Text)
+		})
+		ui.Row().Style(s.Gap(10)).Children(func() {
+			withIcon(ui.PrimaryButton(""), iconPlay, "Study").Key("study-deck").
+				Disabled(func() bool { return deck().Due == 0 }).OnClick(func() { a.startStudy(id) })
+			withIcon(ui.Button(""), iconPlus, "Add card").Key("add-card").
+				Tooltip(ui.ShortcutText(ui.Shift|ui.Cmd, ui.KeyN)).OnClick(func() { a.newCard(id) })
+			ui.Spacer()
+			ui.SearchField(search).Placeholder("Search cards").Label("Search cards").Key("search-cards").Style(s.Width(220))
+		})
+		ui.Show(func() bool { return len(cards.Get()) > 0 }, func() {
+			ui.List(cards, func(c library.Card) string { return c.ID }, func(c library.Card, _ ui.ListRow) {
+				a.cardRow(c)
+			}).Label("Cards").Style(panel, s.Overflow(s.Clip))
+		}, func() {
+			ui.Text(func() string {
+				if search.Get() != "" {
+					return "No card matches your search."
+				}
+				return "No cards yet. Add the first one."
+			}).Style(muted, s.TextAlign(s.Center), s.Padding(40))
+		})
+	})
+}
+
+func stat(label string, value func() int, color s.Color) {
+	ui.Column().Style(panel, s.Grow(1), s.Padding(14, 18), s.Gap(2)).Children(func() {
+		ui.Text(func() string { return fmt.Sprint(value()) }).
+			Style(s.FontSize(24), s.FontWeight(s.Bold), s.TextColor(color))
+		ui.Text(label).Style(small)
+	})
+}
+
+func (a *App) cardRow(c library.Card) {
+	ui.Row().Group().OnClick(func() { a.editCard(c) }).Style(
+		s.Padding(10, 10, 10, 18), s.Gap(16), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Children(func() {
+		ui.Text(firstLine(c.Front)).Style(s.Grow(1), s.Basis(0), s.SingleLine(true), s.FontWeight(s.Medium))
+		ui.Text(firstLine(c.Back)).Style(s.Grow(1), s.Basis(0), s.SingleLine(true), muted)
+		ui.Text(dueText(c.Schedule, ui.Current())).Style(small, s.Width(56), s.TextAlign(s.End))
+		ui.Row().Style(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+			iconButton(iconDelete, "Delete card "+firstLine(c.Front), func() { a.deleteCard(c) })
+		})
+	})
+}
+
+func dueText(schedule library.Schedule, c *ui.Context) string {
+	wait := schedule.Due.Sub(c.Now())
+	switch {
+	case schedule.State == library.StateNew:
+		return "New"
+	case wait <= 0:
+		return "Due"
+	}
+	return "in " + shortDuration(wait)
+}

@@ -1,0 +1,8 @@
+{
+  "id": "cloze",
+  "name": "Cloze",
+  "version": "1.0.0",
+  "description": "Hide words in a sentence. Write {{Paris}} on the front: it shows as a blank until you reveal the answer.",
+  "api": 1,
+  "permissions": ["cards:read"]
+}
