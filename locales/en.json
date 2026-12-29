@@ -8,11 +8,11 @@
   "@errorTitle": {
     "description": "Title of a short message about anything that failed. A line below it says what."
   },
-  "errorEmptyName": "a deck needs a name",
+  "errorEmptyName": "A deck needs a name.",
   "@errorEmptyName": {
     "description": "The line below errorTitle, when the user tries to save a deck without a name. A deck is a named group of flashcards."
   },
-  "errorEmptyFront": "a card needs a front",
+  "errorEmptyFront": "A card needs a front.",
   "@errorEmptyFront": {
     "description": "The line below errorTitle, when the user tries to save a flashcard without a question. The front is the side with the question."
   },
@@ -96,10 +96,6 @@
   "@paletteGoToDeckKeywords": {
     "description": "Never shown. Words that also find the commands paletteGoToDeck when the user types them into the command palette, separated by spaces."
   },
-  "todayGreetingNight": "Good night",
-  "@todayGreetingNight": {
-    "description": "Greeting at the top of the home page from midnight to 5 in the morning, to someone who is about to study."
-  },
   "todayGreetingMorning": "Good morning",
   "@todayGreetingMorning": {
     "description": "Greeting at the top of the home page from 5 in the morning to noon."
@@ -110,7 +106,7 @@
   },
   "todayGreetingEvening": "Good evening",
   "@todayGreetingEvening": {
-    "description": "Greeting at the top of the home page from 6 in the evening to midnight."
+    "description": "Greeting at the top of the home page from 6 in the evening to 5 in the morning."
   },
   "todayWelcomeTitle": "Start with a deck",
   "@todayWelcomeTitle": {

@@ -59,7 +59,7 @@ func firstLine(markdown string) string {
 func greeting(now time.Time) string {
 	switch h := now.Hour(); {
 	case h < 5:
-		return locales.TodayGreetingNight()
+		return locales.TodayGreetingEvening()
 	case h < 12:
 		return locales.TodayGreetingMorning()
 	case h < 18:

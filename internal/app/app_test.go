@@ -245,7 +245,7 @@ func TestHomePageGreetsByTheTimeOfDay(t *testing.T) {
 		hour     int
 		greeting string
 	}{
-		{0, "Good night"}, {4, "Good night"}, {5, "Good morning"}, {11, "Good morning"},
+		{0, "Good evening"}, {4, "Good evening"}, {5, "Good morning"}, {11, "Good morning"},
 		{12, "Good afternoon"}, {17, "Good afternoon"}, {18, "Good evening"}, {23, "Good evening"},
 	} {
 		now := tt.Now()

@@ -70,7 +70,7 @@ func (msgs Messages) ErrorTitle() string {
 	return Catalog.Format(msgs.locale, "errorTitle", nil)
 }
 
-// ErrorEmptyName says "a deck needs a name"
+// ErrorEmptyName says "A deck needs a name."
 // in the language the app shows.
 //
 // The line below errorTitle, when the user tries to save a deck without a
@@ -79,7 +79,7 @@ func ErrorEmptyName() string {
 	return Catalog.Say("errorEmptyName", nil)
 }
 
-// ErrorEmptyName says "a deck needs a name"
+// ErrorEmptyName says "A deck needs a name."
 // in the language of msgs.
 //
 // The line below errorTitle, when the user tries to save a deck without a
@@ -88,7 +88,7 @@ func (msgs Messages) ErrorEmptyName() string {
 	return Catalog.Format(msgs.locale, "errorEmptyName", nil)
 }
 
-// ErrorEmptyFront says "a card needs a front"
+// ErrorEmptyFront says "A card needs a front."
 // in the language the app shows.
 //
 // The line below errorTitle, when the user tries to save a flashcard
@@ -97,7 +97,7 @@ func ErrorEmptyFront() string {
 	return Catalog.Say("errorEmptyFront", nil)
 }
 
-// ErrorEmptyFront says "a card needs a front"
+// ErrorEmptyFront says "A card needs a front."
 // in the language of msgs.
 //
 // The line below errorTitle, when the user tries to save a flashcard
@@ -406,24 +406,6 @@ func (msgs Messages) PaletteGoToDeckKeywords() string {
 	return Catalog.Format(msgs.locale, "paletteGoToDeckKeywords", nil)
 }
 
-// TodayGreetingNight says "Good night"
-// in the language the app shows.
-//
-// Greeting at the top of the home page from midnight to 5 in the morning,
-// to someone who is about to study.
-func TodayGreetingNight() string {
-	return Catalog.Say("todayGreetingNight", nil)
-}
-
-// TodayGreetingNight says "Good night"
-// in the language of msgs.
-//
-// Greeting at the top of the home page from midnight to 5 in the morning,
-// to someone who is about to study.
-func (msgs Messages) TodayGreetingNight() string {
-	return Catalog.Format(msgs.locale, "todayGreetingNight", nil)
-}
-
 // TodayGreetingMorning says "Good morning"
 // in the language the app shows.
 //
@@ -459,7 +441,8 @@ func (msgs Messages) TodayGreetingAfternoon() string {
 // TodayGreetingEvening says "Good evening"
 // in the language the app shows.
 //
-// Greeting at the top of the home page from 6 in the evening to midnight.
+// Greeting at the top of the home page from 6 in the evening to 5 in the
+// morning.
 func TodayGreetingEvening() string {
 	return Catalog.Say("todayGreetingEvening", nil)
 }
@@ -467,7 +450,8 @@ func TodayGreetingEvening() string {
 // TodayGreetingEvening says "Good evening"
 // in the language of msgs.
 //
-// Greeting at the top of the home page from 6 in the evening to midnight.
+// Greeting at the top of the home page from 6 in the evening to 5 in the
+// morning.
 func (msgs Messages) TodayGreetingEvening() string {
 	return Catalog.Format(msgs.locale, "todayGreetingEvening", nil)
 }

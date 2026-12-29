@@ -185,13 +185,13 @@ func TestUserFindsAndCorrectsMistakes(t *testing.T) {
 	k.press("add-card")
 	k.fill("card-back", "An answer without a question")
 	k.keys("CmdOrCtrl+Enter")
-	k.see("Something went wrong", "a card needs a front", "An answer without a question") // still there to complete
+	k.see("Something went wrong", "A card needs a front.", "An answer without a question") // still there to complete
 	k.screenshot("04-told-what-is-missing")
 	k.press("close-card")
 	k.click("Discard")
 	k.click("New deck")
 	k.keys("Enter")
-	k.see("a deck needs a name")
+	k.see("A deck needs a name.")
 	k.keys("Escape")
 
 	k.quit()
