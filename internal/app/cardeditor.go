@@ -167,19 +167,31 @@ func pasteMarkdown(c *ui.Context, doc *richtext.Document) bool {
 	if !isFormatted(copied, text) {
 		return false // the editor keeps its lines
 	}
-	doc.Edit(func(e *richtext.Edit) {
-		anchor, caret := e.Selection()
-		start, end := min(anchor, caret), max(anchor, caret)
-		e.Replace(start, end, text)
-		end = start + text.Len()
-		// An empty last line takes the style of where it is put, and would drop
-		// out of its block of code.
-		if from, to := e.Text().ParagraphRange(end); from == to {
-			e.FormatParagraphs(end, end, func(p *richtext.ParagraphStyle) { *p = text.ParagraphStyleAt(text.Len()) })
-		}
-		e.Select(end, end)
-	})
+	doc.Edit(func(e *richtext.Edit) { pasteInto(e, text) })
 	return true
+}
+
+// pasteInto puts text in place of the selection. A block at its start or its
+// end, such as code, gets a paragraph of its own: joined to the words around it,
+// it would lose its style, or they theirs. Plain paragraphs join them.
+func pasteInto(e *richtext.Edit, text richtext.Text) {
+	var plain richtext.ParagraphStyle
+	first, last := text.ParagraphStyleAt(0), text.ParagraphStyleAt(text.Len())
+	anchor, caret := e.Selection()
+	start, end := min(anchor, caret), max(anchor, caret)
+	if _, to := e.Text().ParagraphRange(end); last != plain && end < to {
+		e.ReplaceString(end, end, "\n", richtext.Attributes{})
+	}
+	if from, _ := e.Text().ParagraphRange(start); first != plain && from < start {
+		e.ReplaceString(start, start, "\n", richtext.Attributes{})
+		start, end = start+1, end+1
+	}
+	e.Replace(start, end, text)
+	end = start + text.Len()
+	if last != plain { // an empty last line has the style of where it was put
+		e.FormatParagraphs(end, end, func(p *richtext.ParagraphStyle) { *p = last })
+	}
+	e.Select(end, end)
 }
 
 // indentedBelowText finds a line that is indented right below one that is not.

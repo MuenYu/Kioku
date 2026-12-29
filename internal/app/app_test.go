@@ -93,6 +93,30 @@ func wantText(t *testing.T, tt *ui.Tester, texts ...string) {
 	}
 }
 
+// newLibraryTester shows the app over an empty deck, and gives the library to
+// tests about what Kioku keeps.
+func newLibraryTester(t *testing.T) (_ *ui.Tester, _ *library.Library, deckID string) {
+	t.Helper()
+	lib, err := library.Open(filepath.Join(t.TempDir(), "kioku.db"), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deck, err := lib.CreateDeck("Geography")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.View, 1040, 720)
+	t.Cleanup(func() {
+		tt.Close()
+		lib.Close()
+	})
+	return tt, lib, deck.ID
+}
+
 // field returns what a text field reads.
 func field(tt *ui.Tester, label string) string {
 	info, _ := tt.AccessByRole(ui.RoleTextField, label)
@@ -202,25 +226,11 @@ func TestWaitingTimesAreShortAndReadable(t *testing.T) {
 // just as it is stored: Kioku may not write it anew in its own notation."
 func TestOnlyTheSideThatWasChangedIsWrittenAnew(t *testing.T) {
 	const front = "* a\n* b\n\n---\n\nsee[^1] \\(y\\)\n\n[^1]: note"
-	lib, err := library.Open(filepath.Join(t.TempDir(), "kioku.db"), time.Now)
+	tt, lib, deckID := newLibraryTester(t)
+	card, err := lib.AddCard(deckID, front, "The answer")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer lib.Close()
-	deck, err := lib.CreateDeck("Geography")
-	if err != nil {
-		t.Fatal(err)
-	}
-	card, err := lib.AddCard(deck.ID, front, "The answer")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := New(lib)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tt := ui.NewTester(a.View, 1040, 720)
-	defer tt.Close()
 	wantStored := func(back string) {
 		t.Helper()
 		got, err := lib.Card(card.ID)
@@ -332,6 +342,96 @@ func TestPastedCodeIsCodeInStudy(t *testing.T) {
 				t.Errorf("the code in study is %q, want %q", got, test.code)
 			}
 		})
+	}
+}
+
+// "I paste between words I already wrote. Code must be a block of its own, and my
+// words must stay as they were."
+func TestPastedBlocksDoNotMixWithTheWordsAroundThem(t *testing.T) {
+	const code = "```go\nx := 1\n\n```"
+	for _, test := range []struct {
+		name, before, after, copied, stored string
+	}{
+		{"code between words", "start", "end", code, "start\n\n" + code + "\n\nend"},
+		{"code in a quote", "> start", "end", code, "> start\n\n" + code + "\n\n> end"},
+		{"code in a list", "- start", "end", code, "- start\n\n" + code + "\n\n- end"},
+		{"code after words", "start", "", code, "start\n\n" + code},
+		{"code before words", "", "end", code, code + "\n\nend"},
+		{"code alone", "", "", code, code},
+		{"code after a word of its own", "start", "end", "is\n\n" + code, "startis\n\n" + code + "\n\nend"},
+		{"a heading between words", "start", "end", "# Paris", "start\n\n# Paris\n\nend"},
+		{"a list between words", "start", "end", "- Paris\n- Lyon", "start\n\n- Paris\n- Lyon\n\nend"},
+		{"bold words within a line", "start ", " end", "**Paris**", "start **Paris** end"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tt, lib, deckID := newLibraryTester(t)
+			click(t, tt, "Geography", "Add card")
+			for _, r := range test.before + test.after {
+				tt.Type(string(r))
+			}
+			for range test.after {
+				tt.Key(0, ui.KeyLeft)
+			}
+			written := field(tt, "Front")
+			tt.SetClipboard(test.copied)
+			tt.Key(ui.Cmd, ui.KeyV)
+			pasted := field(tt, "Front")
+			tt.Key(ui.Cmd, ui.KeyZ) // all of it at once
+			if got := field(tt, "Front"); got != written {
+				t.Errorf("after undoing it the field reads %q, want %q", got, written)
+			}
+			tt.Key(ui.Cmd|ui.Shift, ui.KeyZ)
+			if got := field(tt, "Front"); got != pasted {
+				t.Errorf("after doing it again the field reads %q, want %q", got, pasted)
+			}
+			click(t, tt, "Add card")
+			cards, err := lib.Cards(deckID)
+			if err != nil || len(cards) != 1 {
+				t.Fatalf("got %d cards, %v", len(cards), err)
+			}
+			if got := cards[0].Front; got != test.stored {
+				t.Errorf("the card is %q, want %q", got, test.stored)
+			}
+			if !strings.Contains(test.copied, code) {
+				return
+			}
+			click(t, tt, "Done", "Study", "Copy code")
+			if got := tt.Clipboard(); got != "x := 1\n\n" {
+				t.Errorf("the code in study is %q", got)
+			}
+			if test.before != "" && test.after != "" && !tt.HasExactText("end") {
+				t.Errorf("no words after the code; the window shows %q", tt.Texts())
+			}
+		})
+	}
+}
+
+// "I select what I wrote and paste over it."
+func TestPastedCodeReplacesTheSelection(t *testing.T) {
+	tt, lib, deckID := newLibraryTester(t)
+	click(t, tt, "Geography", "Add card")
+	for _, r := range "start old" {
+		tt.Type(string(r))
+	}
+	tt.Key(0, ui.KeyEnter)
+	for _, r := range "> old end" {
+		tt.Type(string(r))
+	}
+	for range " end" {
+		tt.Key(0, ui.KeyLeft)
+	}
+	for range "old\nold" { // from the quote back into the first line
+		tt.Key(ui.Shift, ui.KeyLeft)
+	}
+	tt.SetClipboard("```\nx := 1\n```")
+	tt.Key(ui.Cmd, ui.KeyV)
+	click(t, tt, "Add card")
+	cards, err := lib.Cards(deckID)
+	if err != nil || len(cards) != 1 {
+		t.Fatalf("got %d cards, %v", len(cards), err)
+	}
+	if got, want := cards[0].Front, "start \n\n```\nx := 1\n```\n\n> &#32;end"; got != want {
+		t.Errorf("the card is %q, want %q", got, want)
 	}
 }
 
