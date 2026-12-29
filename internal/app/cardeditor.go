@@ -173,13 +173,18 @@ func pasteMarkdown(c *ui.Context, doc *richtext.Document) bool {
 
 // pasteInto puts text in place of the selection. A block at its start or its
 // end, such as code, gets a paragraph of its own: joined to the words around it,
-// it would lose its style, or they theirs. Plain paragraphs join them.
+// it would lose its style, or they theirs. A plain paragraph there joins them, and
+// takes the style of their paragraph.
 func pasteInto(e *richtext.Edit, text richtext.Text) {
 	var plain richtext.ParagraphStyle
 	first, last := text.ParagraphStyleAt(0), text.ParagraphStyleAt(text.Len())
 	anchor, caret := e.Selection()
 	start, end := min(anchor, caret), max(anchor, caret)
-	if _, to := e.Text().ParagraphRange(end); last != plain && end < to {
+	before, after := e.Text().ParagraphStyleAt(start), e.Text().ParagraphStyleAt(end)
+	_, to := e.Text().ParagraphRange(end)
+	if last == plain && end < to {
+		last = after
+	} else if end < to {
 		e.ReplaceString(end, end, "\n", richtext.Attributes{})
 	}
 	if from, _ := e.Text().ParagraphRange(start); first != plain && from < start {
@@ -188,8 +193,11 @@ func pasteInto(e *richtext.Edit, text richtext.Text) {
 	}
 	e.Replace(start, end, text)
 	end = start + text.Len()
-	if last != plain { // an empty last line has the style of where it was put
-		e.FormatParagraphs(end, end, func(p *richtext.ParagraphStyle) { *p = last })
+	// Joined paragraphs have the style of their first letter, and an empty last
+	// line that of where it was put.
+	e.FormatParagraphs(end, end, func(p *richtext.ParagraphStyle) { *p = last })
+	if first == plain {
+		e.FormatParagraphs(start, start, func(p *richtext.ParagraphStyle) { *p = before })
 	}
 	e.Select(end, end)
 }

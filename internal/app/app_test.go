@@ -362,6 +362,12 @@ func TestPastedBlocksDoNotMixWithTheWordsAroundThem(t *testing.T) {
 		{"a heading between words", "start", "end", "# Paris", "start\n\n# Paris\n\nend"},
 		{"a list between words", "start", "end", "- Paris\n- Lyon", "start\n\n- Paris\n- Lyon\n\nend"},
 		{"bold words within a line", "start ", " end", "**Paris**", "start **Paris** end"},
+		{"bold words at the start of a heading", "# ", "end", "**Paris**", "# **Paris**end"},
+		{"bold words at the start of a quote", "> ", "end", "**Paris**", "> **Paris**end"},
+		{"bold words at the start of a list item", "- ", "end", "**Paris**", "- **Paris**end"},
+		{"bold words after a heading", "# start", "", "**Paris**", "# start**Paris**"},
+		{"code and bold words in a heading", "# start", "end", code + "\n\n**Paris**", "# start\n\n" + code + "\n\n# **Paris**end"},
+		{"two paragraphs after a heading", "# start", "", "**Paris**\n\nLyon", "# start**Paris**\n\nLyon"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tt, lib, deckID := newLibraryTester(t)
@@ -399,8 +405,12 @@ func TestPastedBlocksDoNotMixWithTheWordsAroundThem(t *testing.T) {
 			if got := tt.Clipboard(); got != "x := 1\n\n" {
 				t.Errorf("the code in study is %q", got)
 			}
-			if test.before != "" && test.after != "" && !tt.HasExactText("end") {
-				t.Errorf("no words after the code; the window shows %q", tt.Texts())
+			after := test.after
+			if strings.HasSuffix(test.copied, "**Paris**") {
+				after = "Paris" + after
+			}
+			if test.before != "" && test.after != "" && !tt.HasExactText(after) {
+				t.Errorf("no %q after the code; the window shows %q", after, tt.Texts())
 			}
 		})
 	}
