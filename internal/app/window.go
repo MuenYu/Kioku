@@ -7,6 +7,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
+
+	"github.com/MuenYu/kioku/locales"
 )
 
 // View is the window's content: the sidebar beside the current page, or a
@@ -67,21 +69,21 @@ func (a *App) sidebar() {
 		s.When(func() bool { return !vibrant.Get() }, s.Background(s.Palette.SurfaceHover)),
 	).Children(func() {
 		ui.Sidebar(a.page, func() {
-			ui.SidebarItem(pageToday, iconToday, "Today").Key(pageToday)
-			ui.SidebarSectionWith("Decks", nil, ui.SidebarSectionOptions{
-				Action: &ui.SidebarAction{Icon: iconPlus, Label: "New deck", OnClick: a.NewDeck},
+			ui.SidebarItem(pageToday, iconToday, locales.SidebarToday()).Key(pageToday)
+			ui.SidebarSectionWith(locales.SidebarDecks(), nil, ui.SidebarSectionOptions{
+				Action: &ui.SidebarAction{Icon: iconPlus, Label: locales.SidebarNewDeck(), OnClick: a.NewDeck},
 			}, func() {
 				ui.For(a.decks, deckID, func(d deck) {
 					ui.SidebarItem(deckPage(d.ID), iconDeck, d.Name).Children(func() {
 						if d.Due > 0 {
-							ui.Badge(fmt.Sprint(d.Due)).Label(count(d.Due, "card") + " due")
+							ui.Badge(fmt.Sprint(d.Due)).Label(locales.SidebarDue(d.Due))
 						}
 					})
 				})
 			})
-		}).Label("Navigation").Style(s.Grow(1), s.Background(s.Transparent), s.Padding(0))
+		}).Label(locales.SidebarLabel()).Style(s.Grow(1), s.Background(s.Transparent), s.Padding(0))
 
-		withIcon(ui.Button(""), iconCommand, "Commands").Tooltip(ui.ShortcutText(ui.Cmd, ui.KeyK)).
+		withIcon(ui.Button(""), iconCommand, locales.SidebarCommands()).Tooltip(ui.ShortcutText(ui.Cmd, ui.KeyK)).
 			OnClick(func() { a.paletteOn.Set(true) }).
 			Style(s.Background(s.Transparent), s.BorderWidth(0), s.Justify(s.Start), muted,
 				s.Hover(s.Background(s.Palette.SurfacePressed)))
@@ -96,13 +98,13 @@ func (a *App) commandPalette() {
 	}
 	actions := func() []action {
 		list := []action{
-			{command.Item{ID: "study", Title: "Study all decks", Disabled: a.dueIn("") == 0}, a.StudyAll},
-			{command.Item{ID: "new-deck", Title: "New deck", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}}, a.NewDeck},
-			{command.Item{ID: "today", Title: "Go to Today"}, func() { a.goTo(pageToday) }},
+			{command.Item{ID: "study", Title: locales.PaletteStudyAll(), Disabled: a.dueIn("") == 0}, a.StudyAll},
+			{command.Item{ID: "new-deck", Title: locales.PaletteNewDeck(), Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}}, a.NewDeck},
+			{command.Item{ID: "today", Title: locales.PaletteGoToToday()}, func() { a.goTo(pageToday) }},
 		}
 		for _, d := range a.decks.Get() {
 			list = append(list, action{
-				command.Item{ID: deckPage(d.ID), Title: "Go to " + d.Name, Keywords: "deck"},
+				command.Item{ID: deckPage(d.ID), Title: locales.PaletteGoToDeck(d.Name), Keywords: locales.PaletteGoToDeckKeywords()},
 				func() { a.goTo(deckPage(d.ID)) },
 			})
 		}
@@ -111,8 +113,8 @@ func (a *App) commandPalette() {
 
 	state := command.NewState()
 	state.Open = a.paletteOn
-	state.Label = "Commands"
-	state.Placeholder = "What do you want to do?"
+	state.Label = locales.PaletteLabel()
+	state.Placeholder = locales.PalettePlaceholder()
 	command.Palette(state, func() []command.Item {
 		var items []command.Item
 		for _, act := range actions() {

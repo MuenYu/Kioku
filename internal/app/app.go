@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/MuenYu/kioku/internal/library"
+	"github.com/MuenYu/kioku/locales"
 )
 
 // activityDays is how many days the Today page shows: 26 whole weeks.
@@ -109,9 +110,21 @@ func (a *App) toast(message string) {
 // report shows an error to the user, and tells whether there was none.
 func (a *App) report(err error) bool {
 	if err != nil && a.window != nil {
-		a.window.AddToast(ui.Toast{Title: "Something went wrong", Description: err.Error(), Type: "error"})
+		a.window.AddToast(ui.Toast{Title: locales.ErrorTitle(), Description: errorDetail(err), Type: "error"})
 	}
 	return err == nil
+}
+
+// errorDetail says what the user left out. Other errors are for whoever looks
+// into them, and stay as they are.
+func errorDetail(err error) string {
+	switch {
+	case errors.Is(err, library.ErrEmptyName):
+		return locales.ErrorEmptyName()
+	case errors.Is(err, library.ErrEmptyFront):
+		return locales.ErrorEmptyFront()
+	}
+	return err.Error()
 }
 
 // deck finds a deck by ID. Bindings that call it follow the decks.
@@ -177,7 +190,7 @@ func (a *App) deleteDeck(d library.Deck) {
 	}
 	a.goTo(pageToday)
 	a.refresh()
-	a.offerUndo("deck", d.Name, func() error { return a.lib.RestoreDeck(d.ID) })
+	a.offerUndo(locales.UndoDeletedDeck(d.Name), func() error { return a.lib.RestoreDeck(d.ID) })
 }
 
 // Cards
@@ -225,7 +238,7 @@ func (a *App) deleteCard(c library.Card) {
 		return
 	}
 	a.refresh()
-	a.offerUndo("card", firstLine(c.Front), func() error { return a.lib.RestoreCard(c.ID) })
+	a.offerUndo(locales.UndoDeletedCard(firstLine(c.Front)), func() error { return a.lib.RestoreCard(c.ID) })
 }
 
 // Study
@@ -246,7 +259,7 @@ func (a *App) StudyAll() { a.startStudy("") }
 
 func (a *App) startStudy(deckID string) {
 	if a.dueIn(deckID) == 0 {
-		a.toast("Nothing to study right now")
+		a.toast(locales.StudyNothing())
 		return
 	}
 	a.showNext(deckID, nil)
@@ -279,7 +292,7 @@ func (a *App) showCard(deckID string, reviews []library.Review, card library.Car
 		intervals: make(map[library.Rating]string, len(intervals)),
 	}
 	for rating, d := range intervals {
-		step.intervals[rating] = shortDuration(d)
+		step.intervals[rating] = waitTime.say(d)
 	}
 	a.study.Set(step)
 }

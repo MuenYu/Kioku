@@ -161,7 +161,7 @@ func TestTextIsKeptUntilTheUserDiscardsIt(t *testing.T) {
 	k.write("Capital of **Japan**")
 	for i, way := range ways {
 		way.leave()
-		k.see(question)
+		k.see(question, "It is not saved yet.")
 		if i == 0 {
 			k.screenshot("01-asked")
 		}

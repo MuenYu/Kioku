@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/MuenYu/kioku/internal/library"
+	"github.com/MuenYu/kioku/locales"
 )
 
 // deckView is a deck's page: its counts, its actions and its cards.
@@ -32,32 +33,32 @@ func (a *App) deckView(id string) {
 	ui.Column().Style(pageStyle).Children(func() {
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			ui.Text(func() string { return deck().Name }).Style(title, s.Grow(1), s.SingleLine(true))
-			iconButton(iconEdit, "Rename deck", func() { a.renameDeck(deck()) })
-			iconButton(iconDelete, "Delete deck", func() { a.deleteDeck(deck()) })
+			iconButton(iconEdit, locales.DeckRename(), func() { a.renameDeck(deck()) })
+			iconButton(iconDelete, locales.DeckDelete(), func() { a.deleteDeck(deck()) })
 		})
 		ui.Row().Style(s.Gap(14), s.Align(s.Stretch)).Children(func() {
-			stat("To study", func() int { return deck().Due }, s.Palette.Accent)
-			stat("New", func() int { return deck().New }, s.Palette.Text)
-			stat("Total", func() int { return deck().Total }, s.Palette.Text)
+			stat(locales.DeckStatToStudy(), func() int { return deck().Due }, s.Palette.Accent)
+			stat(locales.DeckStatNew(), func() int { return deck().New }, s.Palette.Text)
+			stat(locales.DeckStatTotal(), func() int { return deck().Total }, s.Palette.Text)
 		})
 		ui.Row().Style(s.Gap(10)).Children(func() {
-			withIcon(ui.PrimaryButton(""), iconPlay, "Study").Key("study-deck").
+			withIcon(ui.PrimaryButton(""), iconPlay, locales.DeckStudy()).Key("study-deck").
 				Disabled(func() bool { return deck().Due == 0 }).OnClick(func() { a.startStudy(id) })
-			withIcon(ui.Button(""), iconPlus, "Add card").Key("add-card").
+			withIcon(ui.Button(""), iconPlus, locales.DeckAddCard()).Key("add-card").
 				Tooltip(ui.ShortcutText(ui.Shift|ui.Cmd, ui.KeyN)).OnClick(func() { a.newCard(id) })
 			ui.Spacer()
-			ui.SearchField(search).Placeholder("Search cards").Label("Search cards").Key("search-cards").Style(s.Width(220))
+			ui.SearchField(search).Placeholder(locales.DeckSearch()).Label(locales.DeckSearch()).Key("search-cards").Style(s.Width(220))
 		})
 		ui.Show(func() bool { return len(cards.Get()) > 0 }, func() {
 			ui.List(cards, func(c library.Card) string { return c.ID }, func(c library.Card, _ ui.ListRow) {
 				a.cardRow(c)
-			}).Label("Cards").Style(panel, s.Overflow(s.Clip))
+			}).Label(locales.DeckCards()).Style(panel, s.Overflow(s.Clip))
 		}, func() {
 			ui.Text(func() string {
 				if search.Get() != "" {
-					return "No card matches your search."
+					return locales.DeckNoMatch()
 				}
-				return "No cards yet. Add the first one."
+				return locales.DeckEmpty()
 			}).Style(muted, s.TextAlign(s.Center), s.Padding(40))
 		})
 	})
@@ -92,7 +93,7 @@ func (a *App) cardRow(c library.Card) {
 		ui.Text(firstLine(c.Back)).Style(s.Grow(1), s.Basis(0), s.SingleLine(true), muted)
 		ui.Text(dueText(c.Schedule, ui.Current())).Style(small, s.Width(56), s.TextAlign(s.End))
 		ui.Row().Style(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
-			iconButton(iconDelete, "Delete card "+firstLine(c.Front), func() { a.deleteCard(c) })
+			iconButton(iconDelete, locales.DeckDeleteCard(firstLine(c.Front)), func() { a.deleteCard(c) })
 		})
 	})
 }
@@ -101,9 +102,9 @@ func dueText(schedule library.Schedule, c *ui.Context) string {
 	wait := schedule.Due.Sub(c.Now())
 	switch {
 	case schedule.State == library.StateNew:
-		return "New"
+		return locales.CardNew()
 	case wait <= 0:
-		return "Due"
+		return locales.CardDue()
 	}
-	return "in " + shortDuration(wait)
+	return cardDueIn.say(wait)
 }

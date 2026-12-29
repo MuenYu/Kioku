@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,16 +22,22 @@ func TestNewUserWritesCardsStudiesThemAndFindsThemAfterARestart(t *testing.T) {
 	t.Parallel()
 	data := t.TempDir()
 	k := launch(t, data)
-	k.see("Start with a deck")
+	k.see("Start with a deck", "A deck holds the cards you want to remember. Kioku asks about each one just before you would forget it.")
+	k.find("Create a deck")
 	k.screenshot("01-first-run")
 
 	k.press("create-first-deck")
+	k.see("Deck name", "Japanese") // an example
+	k.find("Cancel")
+	k.find("Create")
 	k.fill("deck-name", "Geography")
 	k.screenshot("02-new-deck")
 	k.press("save-deck")
-	k.see("No cards yet")
+	k.see("No cards yet. Add the first one.", "To study", "Total", "Search cards")
 
 	k.press("add-card")
+	k.see("New card", "What to ask", "The answer",
+		"Type # for a heading, - for a list, ** around bold. ⌘] indents, ⌘↩ saves.")
 	k.write("Capital of **France**?")
 	k.keys("Tab")
 	k.write("# Paris\nOn the *Seine*.")
@@ -65,10 +72,11 @@ func TestNewUserWritesCardsStudiesThemAndFindsThemAfterARestart(t *testing.T) {
 
 	k.quit()
 	k = launch(t, data)
-	k.see("All caught up", "2 reviews today")
+	k.see("All caught up", "2 reviews today", "Activity", "2 reviews in the last 26 weeks")
 	k.screenshot("08-today-after-restart")
 	k.click("Geography")
 	k.see("Capital of France? Paris On the Seine. in 8d", "Capital of Japan? Tokyo in 8d")
+	k.find("New") // above the list: how many of the cards are
 	k.screenshot("09-deck-after-restart")
 }
 
@@ -158,6 +166,8 @@ func TestUserFindsAndCorrectsMistakes(t *testing.T) {
 
 	k.click("Water boils at?")
 	k.see("Edit card")
+	k.find("Save")
+	k.find("Cancel")
 	k.fill("card-back", "100 °C")
 	k.screenshot("02-edit-card")
 	k.press("save-card")
@@ -165,6 +175,7 @@ func TestUserFindsAndCorrectsMistakes(t *testing.T) {
 	k.see("Water boils at? 100 °C", "How much is half? 50%")
 
 	k.click("Rename deck")
+	k.find("Rename")
 	k.fill("deck-name", "Science")
 	k.press("save-deck")
 	k.see("Science")
@@ -174,13 +185,13 @@ func TestUserFindsAndCorrectsMistakes(t *testing.T) {
 	k.press("add-card")
 	k.fill("card-back", "An answer without a question")
 	k.keys("CmdOrCtrl+Enter")
-	k.see("a card needs a front", "An answer without a question") // still there to complete
+	k.see("Something went wrong", "A card needs a front.", "An answer without a question") // still there to complete
 	k.screenshot("04-told-what-is-missing")
 	k.press("close-card")
 	k.click("Discard")
 	k.click("New deck")
 	k.keys("Enter")
-	k.see("a deck needs a name")
+	k.see("A deck needs a name.")
 	k.keys("Escape")
 
 	k.quit()
@@ -355,7 +366,7 @@ func TestUserTakesBackAWrongRatingAndGivesTheRightOne(t *testing.T) {
 
 	k.quit()
 	k = launch(t, data)
-	k.see("1 review today", "1 card to study")
+	k.see("1 review today", "1 review in the last 26 weeks", "1 card to study")
 	k.click("Geography")
 	k.see("Capital of France? Paris in 8d", "Capital of Japan? Tokyo New")
 	k.screenshot("05-after-restart")
@@ -421,7 +432,7 @@ func TestUserGoesBackPastTheEndTheyStudiedOnFrom(t *testing.T) {
 	k.see("You finished 2 reviews")
 	k.screenshot("01-done")
 	k.click("Undo") // the deletion
-	k.see("There is more to study now: 1 card.")
+	k.see("You finished 2 reviews. There is more to study now: 1 card.")
 	k.screenshot("02-deck-restored")
 	k.click("Keep studying")
 	k.see("Capital of France?", "1 card left")
@@ -584,7 +595,7 @@ func TestUserGetsAroundWithTheCommandPalette(t *testing.T) {
 	noPlugins()
 
 	k.keys("CmdOrCtrl+K")
-	k.see("New deck", "Go to Today")
+	k.see("What do you want to do?", "Study all decks", "New deck", "Go to Today")
 	noPlugins()
 	k.screenshot("01-commands")
 	k.typeText("new deck")
@@ -600,6 +611,9 @@ func TestUserGetsAroundWithTheCommandPalette(t *testing.T) {
 	k.keys("Enter")
 	k.see("1 card to study")
 	k.keys("CmdOrCtrl+K")
+	k.typeText("deck") // finds the decks as well, whatever their names
+	k.see("Go to Science")
+	k.keys("CmdOrCtrl+A")
 	k.typeText("science")
 	k.see("Go to Science")
 	k.screenshot("03-go-to-deck")
@@ -610,6 +624,75 @@ func TestUserGetsAroundWithTheCommandPalette(t *testing.T) {
 	k.keys("Enter")
 	k.see("Water boils at?", "1 card left")
 	k.screenshot("04-study")
+}
+
+// "I look for things in the menu bar." Only in a real window: there is no menu
+// bar without one.
+func TestUserStudiesFromTheMenuBar(t *testing.T) {
+	if !inWindow {
+		t.Skip("needs a real window")
+	}
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.see("Start with a deck")
+	k.menu("File", "Study All Decks")
+	k.see("Nothing to study right now")
+	k.screenshot("01-nothing-to-study")
+	k.menu("File", "New Deck")
+	k.fill("deck-name", "Geography")
+	k.press("save-deck")
+	k.see("No cards yet")
+	k.addCards("Capital of France?", "Paris")
+	k.menu("File", "Study All Decks")
+	k.see("Capital of France?", "1 card left")
+	k.screenshot("02-studying")
+	k.menu("View") // opens nothing here, but fails if there is no such menu
+}
+
+// "I cannot see the window. I want to hear what each part of it is."
+func TestScreenReaderNamesThePartsOfTheWindow(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	hears := func(role, label string) {
+		t.Helper()
+		k.until(role+" "+label, func() error {
+			for _, n := range k.nodes() {
+				if n.Role == role && n.Label == label {
+					return nil
+				}
+			}
+			return fmt.Errorf("there is none")
+		})
+	}
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo")
+	hears("tree", "Navigation")
+	hears("list", "Cards")
+	hears("button", "Delete card Capital of France?")
+	k.click("New deck")
+	hears("dialog", "New deck")
+	k.keys("Escape")
+	k.click("Rename deck")
+	hears("dialog", "Rename deck")
+	k.keys("Escape")
+	k.click("Capital of France?")
+	hears("dialog", "Edit card")
+	k.keys("Escape")
+	k.press("add-card")
+	hears("dialog", "New card")
+	k.keys("Escape")
+	k.see("Geography 2 cards due")
+	k.keys("CmdOrCtrl+K")
+	hears("comboBox", "Commands")
+	k.keys("Escape")
+	k.press("study-deck")
+	hears("progress", "Session progress")
+	hears("article", "Card")
+	hears("button", "End session")
+	k.keys("Space")
+	hears("button", "Easy, 8d")
+	k.keys("4")
+	k.press("end-study")
+	k.see("Geography 1 card due")
 }
 
 // "My library is damaged. I want to be told, not shown an empty app." Always
@@ -633,7 +716,7 @@ func TestUserIsToldWhenTheLibraryCannotBeRead(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), patience)
 	defer cancel()
 	app := exec.CommandContext(ctx, binary)
-	app.Env = append(os.Environ(), "KIOKU_DATA_DIR="+data, "KIOKU_HEADLESS=1")
+	app.Env = append(os.Environ(), "KIOKU_DATA_DIR="+data, "KIOKU_HEADLESS=1", "MYGO_LOCALE=en")
 	out, err := app.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("the app kept running:\n%s", out)

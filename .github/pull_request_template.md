@@ -7,7 +7,8 @@
 ## See it work
 
 <!-- Visible changes: a GIF or screenshots from the end-to-end tests:
-       go test -count=1 -tags e2e ./e2e && scripts/publish-evidence.sh <name>
+       go test -count=1 -tags e2e ./e2e && scripts/evidence-gifs.sh
+       gh pr edit <number> --body-file <this text> --attach artifacts/gifs/<test>.gif
      For each, say what the user does and the response it proves. Nothing visible: the command you ran and its real output. -->
 
 ## Evidence

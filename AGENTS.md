@@ -15,15 +15,16 @@ changing how something is built. For MyGo itself, run `go tool mygo skills`.
 3. Run `scripts/check.sh` and `go test -tags e2e ./e2e`.
 4. Fill in the pull request template with the evidence that verified the work: the user's action and the response it
    proves, what was run, on which commit, and its result. For anything visible, add the screenshots or GIF of those
-   scenarios with `scripts/publish-evidence.sh`. Look at them first: a passing test does not show an ugly or broken
-   layout.
+   scenarios: `scripts/evidence-gifs.sh` makes the GIFs, and `gh pr create --attach` or `gh pr edit --attach` uploads
+   them. Look at them first: a passing test does not show an ugly or broken layout.
 5. The title is a [Conventional Commit](https://www.conventionalcommits.org): `feat(study): …`. Pull requests are
    squashed, so it becomes the commit on `main`.
 6. Merge once all of these hold for the head commit: another agent reviewed it independently and found nothing
    blocking, the required checks (`check`, `e2e`, `build`, `title`) pass, the branch is up to date with `main`, and
    the evidence is in the pull request. A new commit needs another review.
 7. Bring a branch up to date with `git rebase origin/main` and `git push --force-with-lease`; never merge `main` into
-   it. The new head needs green checks and a review, like any new commit. Never force-push `main` or `evidence`.
+   it. The new head needs green checks and a review, like any new commit. Never force-push `main` or `evidence`, which
+   keeps the images of older pull requests.
 
 ## Rules
 

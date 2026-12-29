@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -138,6 +139,17 @@ func TestCardIsAskedAgainWhenItsButtonSaid(t *testing.T) {
 	wantText(t, tt, "Capital of France?")
 }
 
+// "I finished, left Kioku open, and come back when my cards are due again."
+func TestFinishedSessionOffersTheCardsThatBecameDue(t *testing.T) {
+	tt, _, _ := newFaultyTester(t, "Capital of France?", "Capital of Japan?")
+	click(t, tt, "Study now", "Show answer", "Easy, 8d", "Show answer", "Easy, 8d")
+	wantText(t, tt, "You finished 2 reviews. Come back when the next ones are due.")
+	tt.Advance(8*24*time.Hour + time.Minute)
+	wantText(t, tt, "You finished 2 reviews. There is more to study now: 2 cards.")
+	click(t, tt, "Keep studying")
+	wantText(t, tt, "Capital of France?", "2 cards left")
+}
+
 // "I deleted a deck by mistake and only noticed after a break."
 func TestUndoIsStillOfferedAfterABreak(t *testing.T) {
 	tt := newTester(t)
@@ -209,6 +221,89 @@ func TestHoldingTheUndoKeyUndoesOneRating(t *testing.T) {
 	wantText(t, tt, "Capital of Japan?", "1 card left")
 }
 
+// "I look for my decks." The sidebar and the home page both have them.
+func TestUserSeesTheDecksInTheSidebarAndOnTheHomePage(t *testing.T) {
+	tt := newTester(t)
+	headings := 0
+	for _, text := range tt.Texts() {
+		if text == "Decks" {
+			headings++
+		}
+	}
+	if headings != 2 {
+		t.Errorf("%d headings read “Decks”; the window shows %q", headings, tt.Texts())
+	}
+	if !tt.HasExactText("1 card") { // on the deck's tile
+		t.Errorf("the deck does not say how many cards it has; the window shows %q", tt.Texts())
+	}
+}
+
+// "I open Kioku early and late, and it greets me."
+func TestHomePageGreetsByTheTimeOfDay(t *testing.T) {
+	tt := newTester(t)
+	for _, test := range []struct {
+		hour     int
+		greeting string
+	}{
+		{0, "Good evening"}, {4, "Good evening"}, {5, "Good morning"}, {11, "Good morning"},
+		{12, "Good afternoon"}, {17, "Good afternoon"}, {18, "Good evening"}, {23, "Good evening"},
+	} {
+		now := tt.Now()
+		then := time.Date(now.Year(), now.Month(), now.Day()+1, test.hour, 30, 0, 0, now.Location())
+		tt.Advance(then.Sub(now))
+		click(t, tt, "Geography", "Today")
+		if !tt.HasExactText(test.greeting) {
+			t.Errorf("no %q at %d:30; the window shows %q", test.greeting, test.hour, tt.Texts())
+		}
+	}
+}
+
+// "I have studied for years. My deck and the buttons should still tell me when
+// each card returns, and the home page how much I did."
+func TestLongWaitsAndLargeNumbersAreReadable(t *testing.T) {
+	const (
+		hour = 60 * 60 * 1000 // in milliseconds, as the library stores times
+		day  = 24 * hour
+	)
+	waits := []struct {
+		front string
+		due   int64 // from now
+		text  string
+	}{
+		{"Overdue", -day, "Due"}, {"Later today", 5 * hour, "in 5h"}, {"Next week", 8 * day, "in 8d"},
+		{"Next season", 100 * day, "in 3mo"}, {"In two years", 730 * day, "in 2.0y"},
+	}
+	var fronts []string
+	for _, wait := range waits {
+		fronts = append(fronts, wait.front)
+	}
+	tt, broken, _ := newFaultyTester(t, fronts...)
+	now := tt.Now().UnixMilli()
+	for _, wait := range waits {
+		// Remembered for 200 days so far, so that the next waits are long.
+		broken(fmt.Sprintf(`UPDATE cards SET state = 2, stability = 200, difficulty = 5, reps = 9,
+			last_reviewed_at = %d, due_at = %d WHERE front = '%s'`, now-200*day, now+wait.due, wait.front))
+	}
+	broken(fmt.Sprintf(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200)
+		INSERT INTO reviews (id, card_id, rating, reviewed_at) SELECT 'r' || i, (SELECT id FROM cards LIMIT 1), 3, %d FROM n`, now-day))
+	tt.Advance(time.Minute + time.Second) // the counts are read again every minute
+	wantText(t, tt, "1200 reviews in the last 26 weeks", "1 card to study")
+	for _, text := range []string{"5 cards", "1 due"} { // on the deck's tile
+		if !tt.HasExactText(text) {
+			t.Errorf("no %q; the window shows %q", text, tt.Texts())
+		}
+	}
+
+	click(t, tt, "Geography")
+	for _, wait := range waits {
+		if !tt.HasExactText(wait.text) {
+			t.Errorf("no %q; the window shows %q", wait.text, tt.Texts())
+		}
+	}
+	click(t, tt, "Study", "Show answer")
+	wantText(t, tt, "Again, 10m", "Hard, 12mo", "Good, 1.3y", "Easy, 1.9y")
+}
+
 // "I want to read at a glance how long until a card returns." It takes months
 // of studying to see the longer ones in the app.
 func TestWaitingTimesAreShortAndReadable(t *testing.T) {
@@ -216,7 +311,7 @@ func TestWaitingTimesAreShortAndReadable(t *testing.T) {
 	for wait, want := range map[time.Duration]string{
 		0: "1m", 10 * time.Minute: "10m", 5 * time.Hour: "5h", 8 * day: "8d", 90 * day: "3mo", 730 * day: "2.0y",
 	} {
-		if got := shortDuration(wait); got != want {
+		if got := waitTime.say(wait); got != want {
 			t.Errorf("a wait of %v reads %q, want %q", wait, got, want)
 		}
 	}

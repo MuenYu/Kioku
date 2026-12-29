@@ -86,7 +86,8 @@ func launch(t *testing.T, dataDir string) *kioku {
 
 	k := &kioku{t: t, log: &strings.Builder{}, shots: filepath.Join(artifacts, t.Name())}
 	k.process = exec.Command(binary)
-	k.process.Env = append(os.Environ(), "KIOKU_DATA_DIR="+dataDir, "MYGO_AUTOMATION="+socket)
+	// The tests expect English, whatever this computer prefers.
+	k.process.Env = append(os.Environ(), "KIOKU_DATA_DIR="+dataDir, "MYGO_AUTOMATION="+socket, "MYGO_LOCALE=en")
 	if !inWindow {
 		k.process.Env = append(k.process.Env, "KIOKU_HEADLESS=1")
 	}
@@ -190,6 +191,7 @@ type node struct {
 	Label       string
 	Value       string
 	Description string
+	Placeholder string
 	Bounds      struct{ X, Y, Width, Height float64 }
 }
 
@@ -210,7 +212,7 @@ func (k *kioku) texts() []string {
 	k.t.Helper()
 	var out []string
 	for _, n := range k.nodes() {
-		for _, text := range []string{n.Label, n.Value, n.Description} {
+		for _, text := range []string{n.Label, n.Value, n.Description, n.Placeholder} {
 			if text != "" {
 				out = append(out, text)
 			}
@@ -373,6 +375,16 @@ func (k *kioku) settle() {
 	if _, err := k.call("idle", map[string]any{"timeout": 5000}); err != nil {
 		k.t.Fatal(err)
 	}
+}
+
+// menu chooses an item of the menu bar by the labels on the way to it. There is a
+// menu bar only with a real window.
+func (k *kioku) menu(labels ...string) {
+	k.t.Helper()
+	if _, err := k.call("menu", map[string]any{"path": labels}); err != nil {
+		k.t.Fatal(err)
+	}
+	k.settle()
 }
 
 // windowWidth returns the width of the window's content, in the unit of Bounds.
