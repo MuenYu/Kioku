@@ -401,6 +401,47 @@ func TestUserGoesBackThroughSeveralCardsFromTheEnd(t *testing.T) {
 	k.see("Capital of France? Paris in 8d", "Capital of Japan? Tokyo in 8d", "Capital of Peru? Lima in 8d")
 }
 
+// "I finished, restored a deck and went on. Then I saw that a rating from before
+// the end was wrong."
+func TestUserGoesBackPastTheEndTheyStudiedOnFrom(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Music", "Strings on a violin?", "Four")
+	k.addDeck("Geography", "Capital of France?", "Paris")
+	k.click("Delete deck")
+	k.press("study-all")
+	k.see("Strings on a violin?")
+	k.keys("Space", "3")                         // Easy was meant
+	k.see("Strings on a violin?", "1 card left") // Good asks again soon
+	k.keys("Space", "4")
+	k.see("You finished 2 reviews")
+	k.screenshot("01-done")
+	k.click("Undo") // the deletion
+	k.see("There is more to study now: 1 card.")
+	k.screenshot("02-deck-restored")
+	k.click("Keep studying")
+	k.see("Capital of France?", "1 card left")
+	k.screenshot("03-studying-on")
+
+	k.click("Undo rating")
+	k.see("Strings on a violin?", "Four", "2 cards left", "Undo rating")
+	k.dontSee("Easy, 8d") // as it was the second time
+	k.screenshot("04-last-rating-before-the-end")
+	k.click("Undo rating")
+	k.see("Strings on a violin?", "Four", "Easy, 8d", "2 cards left")
+	k.dontSee("Undo rating")
+	k.screenshot("05-and-the-one-before")
+	k.keys("4")
+	k.see("Capital of France?", "1 card left")
+	k.keys("Space", "4")
+	k.see("You finished 2 reviews")
+	k.press("finish-study")
+	k.see("All caught up", "2 reviews today")
+	k.click("Music")
+	k.see("Strings on a violin? Four in 8d")
+	k.screenshot("06-rated-as-meant")
+}
+
 // "I forgot a card, then answered it again a moment later. I want to go back over
 // both, one at a time."
 func TestForgottenCardIsTakenBackOneRatingAtATime(t *testing.T) {
@@ -444,6 +485,7 @@ func TestRatingsTakenBackDoNotCountForToday(t *testing.T) {
 	k.see("You finished 2 reviews")
 	k.press("finish-study")
 	k.see("2 reviews today", "2 reviews in the last 26 weeks", "All caught up")
+	k.screenshot("01-two-reviews-today")
 
 	k.click("Geography")
 	k.addCards("Capital of Peru?", "Lima", "Capital of Kenya?", "Nairobi")
@@ -451,11 +493,13 @@ func TestRatingsTakenBackDoNotCountForToday(t *testing.T) {
 	k.press("study-all")
 	k.keys("Space", "4", "Space", "4")
 	k.see("You finished 2 reviews")
+	k.screenshot("02-two-more")
 	k.keys("U")
 	k.see("Capital of Kenya?", "Nairobi")
+	k.screenshot("03-one-taken-back")
 	k.press("end-study")
 	k.see("3 reviews today", "3 reviews in the last 26 weeks", "1 card to study")
-	k.screenshot("01-today")
+	k.screenshot("04-three-count-for-today")
 
 	k.quit()
 	k = launch(t, data)
@@ -470,23 +514,28 @@ func TestNothingToTakeBackAfterLeavingTheSession(t *testing.T) {
 	k.press("study-deck")
 	k.keys("Space", "4")
 	k.see("Capital of Japan?", "Undo rating")
+	k.screenshot("01-rated-a-card")
 	k.keys("Escape")
 	k.see("Capital of France? Paris in 8d")
+	k.screenshot("02-left-the-session")
 	k.keys("U")
 	k.press("study-deck")
 	k.see("Capital of Japan?", "2 cards left")
 	k.dontSee("Undo rating")
 	k.keys("U")
 	k.see("Capital of Japan?", "2 cards left")
-	k.screenshot("01-new-session")
+	k.screenshot("03-nothing-to-undo-in-a-new-one")
 
 	k.keys("Space", "4")
 	k.see("Capital of Peru?", "Undo rating")
+	k.screenshot("04-rated-another")
 	k.keys("CmdOrCtrl+K") // straight into another session
 	k.typeText("study all")
+	k.screenshot("05-start-another-session")
 	k.keys("Enter")
 	k.see("Capital of Peru?", "1 card left")
 	k.dontSee("Undo rating")
+	k.screenshot("06-nothing-to-undo-there-either")
 	k.keys("U")
 	k.see("Capital of Peru?", "1 card left")
 	k.press("end-study")
