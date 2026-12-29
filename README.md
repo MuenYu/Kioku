@@ -23,7 +23,8 @@ go tool mygo dev      # run, and restart on every change
 go tool mygo build    # make build/darwin-arm64/Kioku.app and a disk image
 ```
 
-Your cards are in `~/Library/Application Support/Kioku`. Set `KIOKU_DATA_DIR` to use another folder.
+Your cards are in `~/Library/Application Support/Kioku`. To back them up, quit Kioku and zip that folder. Set
+`KIOKU_DATA_DIR` to use another folder.
 
 ## Test it
 

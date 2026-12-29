@@ -75,11 +75,16 @@ sign-in of our own to build, run and pay for. This replaces the plan for a sync 
 - **Decks, cards, reviews and undos sync; schedules do not.** Each device computes a card's schedule again from its
   reviews, so that no review is lost when studying on two devices offline. How to settle two edits of the same card is
   still open.
-- **Sync is not a backup:** a mistake reaches every device. Backup and export come first.
+- **Sync is not a backup:** a mistake reaches every device, and CloudKit leaves no folder to copy. See the next section.
 
 What it costs: CloudKit needs a paid Apple Developer Program membership, which an iCloud+ subscription does not include.
 It is reached from Swift, the one planned exception to Go alone, kept behind a Go interface. Apple's `CKSyncEngine`, the
 likely way in, needs macOS 14 and iOS 17. Kioku supports macOS 13 until sync is built.
+
+## No backup or export in the app
+
+To keep a copy, the user quits Kioku and zips its data folder on the Mac, which holds everything. For one user that is
+enough, and there is nothing to build or maintain. The risk is accepted: what changed since the last copy can be lost.
 
 ## For one user, without Anki data
 
@@ -87,7 +92,7 @@ Kioku is for one user. It does not import or export Anki data.
 
 ## What comes next
 
-After the MVP: backup and export. Later: global settings, including a daily limit of new cards, and a view for
+Later: global settings, including a daily limit of new cards, and a view for
 restoring older deletions. Until then the app offers to undo each deletion, the latest first, until the user
 dismisses the offer or quits.
 
