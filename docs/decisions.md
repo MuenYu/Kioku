@@ -72,13 +72,14 @@ sign-in of our own to build, run and pay for. This replaces the plan for a sync 
 
 - **Rows, not the file.** The database file never goes into iCloud Drive, which cannot merge two devices' changes and
   could damage a database in use.
-- **Reviews and their undos sync; schedules do not.** Each device computes a card's schedule again from its reviews, so
-  that studying on two devices offline loses nothing.
+- **Decks, cards, reviews and undos sync; schedules do not.** Each device computes a card's schedule again from its
+  reviews, so that no review is lost when studying on two devices offline. How to settle two edits of the same card is
+  still open.
 - **Sync is not a backup:** a mistake reaches every device. Backup and export come first.
 
 What it costs: CloudKit needs a paid Apple Developer Program membership, which an iCloud+ subscription does not include.
 It is reached from Swift, the one planned exception to Go alone, kept behind a Go interface. Apple's `CKSyncEngine`, the
-likely way in, needs macOS 14 and iOS 17; Kioku itself runs on macOS 13 until then.
+likely way in, needs macOS 14 and iOS 17. Kioku supports macOS 13 until sync is built.
 
 ## For one user, without Anki data
 
