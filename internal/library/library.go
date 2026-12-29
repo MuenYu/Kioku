@@ -1,7 +1,7 @@
 // Package library is Kioku's backend: decks, cards, reviews and the
 // scheduling between them, stored in one SQLite file.
 //
-// It knows nothing about windows or plugins. Time comes from a clock given to
+// It knows nothing about windows. Time comes from a clock given to
 // Open, so tests decide what "now" is.
 package library
 

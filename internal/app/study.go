@@ -80,11 +80,11 @@ func (a *App) studyStep(step *studyCard) {
 	ui.ScrollView().Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.MinHeight(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(24)).Children(func() {
 			ui.Column().Style(studyPanel).Label("Card").Role(ui.RoleArticle).Children(func() {
-				markdown.View(step.front, &studyText)
+				markdown.View(step.card.Front, &studyText)
 				ui.Show(step.revealed, func() {
 					ui.Column().Style(appear, s.Gap(24)).Children(func() {
 						ui.Divider()
-						markdown.View(step.back, &studyText)
+						markdown.View(step.card.Back, &studyText)
 					})
 				})
 			})

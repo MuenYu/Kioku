@@ -25,7 +25,10 @@ func newTester(t *testing.T) (*App, *ui.Tester) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := New(lib, t.TempDir())
+	a, err := New(lib)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tt = ui.NewTester(a.View, 1040, 720)
 	t.Cleanup(func() {
 		if reads := tt.Untracked(); len(reads) > 0 {
@@ -69,6 +72,17 @@ func (a *App) mustAdd(t *testing.T, deckName string, fronts ...string) library.D
 	}
 	a.refresh()
 	return d
+}
+
+func TestNewReturnsAReadError(t *testing.T) {
+	lib, err := library.Open(filepath.Join(t.TempDir(), "kioku.db"), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib.Close()
+	if _, err := New(lib); err == nil {
+		t.Error("New hid that the library cannot be read")
+	}
 }
 
 func TestStudyWithTheKeyboard(t *testing.T) {

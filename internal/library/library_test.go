@@ -60,7 +60,6 @@ func TestDataSurvivesReopening(t *testing.T) {
 	card := addCard(t, l, deck.ID, "猫")
 	answered, err := l.Answer(card.ID, Good)
 	check(t, err)
-	check(t, l.SetSetting("k", "v"))
 	check(t, l.Close())
 
 	l, err = Open(path, time.Now)
@@ -74,9 +73,6 @@ func TestDataSurvivesReopening(t *testing.T) {
 	if got.Front != "猫" || got.Schedule.Stability != answered.Schedule.Stability ||
 		got.Schedule.Due.UnixMilli() != answered.Schedule.Due.UnixMilli() {
 		t.Errorf("card after reopening: %+v, want %+v", got, answered)
-	}
-	if v, _ := l.Setting("k"); v != "v" {
-		t.Errorf("setting after reopening: %q", v)
 	}
 }
 

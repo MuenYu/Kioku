@@ -1,4 +1,4 @@
-<!-- The reader has one minute and will not open the diff. Delete what does not apply. -->
+<!-- Keep it to a one-minute read that needs no diff. Delete what does not apply. -->
 
 ## What you can do now
 
@@ -6,15 +6,15 @@
 
 ## See it work
 
-<!-- Required. UI: a GIF or screenshots from the end-to-end tests:
+<!-- Visible changes: a GIF or screenshots from the end-to-end tests:
        go test -count=1 -tags e2e ./e2e && scripts/publish-evidence.sh <name>
-     No UI: the command you ran and its real output.
-     Say what each picture proves. -->
+     Say what each picture proves. Nothing visible: the command you ran and its real output. -->
 
-## How it was tested
+## Evidence
 
-<!-- What each new test proves, in plain words. Say what was NOT tested. -->
+<!-- Required. What was run, on which commit, and its result, with a link to the CI run.
+     Say in plain words what each new test proves, and what was NOT tested. -->
 
-## Needs your decision
+## Decisions and risks
 
-<!-- Product choices made on your behalf, risks, or "Nothing". -->
+<!-- Product choices made on the human's behalf, risks, or "None". -->

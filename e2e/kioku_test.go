@@ -3,9 +3,14 @@
 package e2e
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/plugins/sqlite"
 )
 
 // The main path: from an empty app to a finished study session, and the same
@@ -61,102 +66,120 @@ func TestCreateStudyRestart(t *testing.T) {
 	k.screenshot("08-after-restart")
 }
 
-// Bundled plugins: a command that adds cards, and a hook that changes how they
-// show. Both stay on after a restart.
-func TestBundledPlugins(t *testing.T) {
+// Deleting a card or a deck can be undone, and what came back is still there
+// after a restart.
+func TestUndoDelete(t *testing.T) {
 	t.Parallel()
 	data := t.TempDir()
 	k := launch(t, data)
-	k.press("plugins")
-	k.see("Cloze", "Starter deck", "Session goal")
-	k.press("plugin-cloze")
-	k.press("plugin-starter-deck")
-	k.screenshot("01-plugins")
+	k.press("create-first-deck")
+	k.fill("deck-name", "Geography")
+	k.press("save-deck")
+	k.press("add-card")
+	k.fill("card-front", "Capital of France?")
+	k.fill("card-back", "Paris")
+	k.press("save-card")
+	k.fill("card-front", "Capital of Japan?")
+	k.fill("card-back", "Tokyo")
+	k.press("save-card")
+	k.press("close-card")
+
+	k.pressButton("Delete card Capital of France?")
+	k.see("Card deleted")
+	k.dontSee("Capital of France?")
+	k.screenshot("01-card-deleted")
+	k.pressButton("Undo")
+	k.see("Capital of France?", "Capital of Japan?")
+	k.screenshot("02-card-restored")
+
+	k.pressButton("Delete deck")
+	k.see("Deleted “Geography”", "Start with a deck")
+	k.screenshot("03-deck-deleted")
+	k.pressButton("Undo")
+	k.see("Geography", "2 cards to study")
+	k.screenshot("04-deck-restored")
 
 	k.quit()
 	k = launch(t, data)
-	k.keys("CmdOrCtrl+K")
-	k.typeText("starter")
-	k.see("Create the Japanese starter deck")
-	k.screenshot("02-command")
-	k.keys("Enter")
-	k.see("Added 5 cards", "5 cards to study")
-	k.screenshot("03-starter-deck")
+	k.see("Geography", "2 cards to study")
+	k.pressButton("Geography")
+	k.see("Capital of France?", "Paris", "Capital of Japan?", "Tokyo")
+	k.screenshot("05-after-restart")
+}
 
-	k.press("study-all")
-	k.press("show-answer")
-	k.see("kioku")
-	k.screenshot("04-study")
-	k.press("end-study")
+// The command palette creates a deck and goes to pages. Neither it nor the
+// sidebar offers plugins, which Kioku does not have.
+func TestCommandPalette(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	noPlugins := func() {
+		t.Helper()
+		k.dontSee("Plugin")
+		k.dontSee("plugin")
+	}
+	k.see("Start with a deck")
+	noPlugins()
 
 	k.keys("CmdOrCtrl+K")
+	k.see("New deck", "Go to Today")
+	noPlugins()
+	k.screenshot("01-commands")
 	k.typeText("new deck")
 	k.keys("Enter")
 	k.fill("deck-name", "Sentences")
 	k.press("save-deck")
+	k.see("No cards yet")
+	k.screenshot("02-deck-created")
+
 	k.press("add-card")
-	k.fill("card-front", "Water boils at {{100 °C}} at sea level.")
-	k.see("[ … ]")
-	k.screenshot("05-cloze-preview")
+	k.fill("card-front", "Water boils at?")
+	k.fill("card-back", "100 °C")
 	k.press("save-card")
 	k.press("close-card")
-	k.press("study-deck")
-	k.see("[ … ]")
-	k.dontSee("100 °C")
-	k.press("show-answer")
-	k.see("100 °C")
-	k.screenshot("06-cloze-answer")
-}
-
-// A plugin that the user drops into the folder: it needs their consent to run,
-// and its failure is shown without breaking the cards.
-func TestUserPlugin(t *testing.T) {
-	t.Parallel()
-	data := t.TempDir()
-	k := launch(t, data)
-	k.press("plugins")
-
-	write(t, filepath.Join(data, "plugins", "shout", "manifest.json"),
-		`{"id": "shout", "name": "Shout", "version": "0.1.0", "api": 1, "permissions": ["cards:read", "cards:write"],
-		  "description": "Shows cards in capitals."}`)
-	write(t, filepath.Join(data, "plugins", "shout", "main.js"), `
-		kioku.onRender(({front, back}) => {
-			if (front === "fail") throw new Error("cannot shout this");
-			return {front: front.toUpperCase(), back};
-		});
-		kioku.addCommand({id: "add", title: "Add a card to shout", run() {
-			const deck = kioku.addDeck("Loud");
-			kioku.addCard(deck.id, "hello", "world");
-			kioku.addCard(deck.id, "fail", "still works");
-		}});`)
-	k.press("reload-plugins")
-	k.see("Shout", "Shows cards in capitals.")
-	k.press("plugin-shout")
+	k.press("today")
+	k.see("1 card to study")
+	k.keys("CmdOrCtrl+K")
+	k.typeText("sentences")
+	k.see("Go to Sentences")
+	k.keys("Enter")
+	k.see("Water boils at?")
 
 	k.keys("CmdOrCtrl+K")
-	k.typeText("shout")
+	k.typeText("study all")
 	k.keys("Enter")
-	k.press("today")
-	k.press("study-all")
-	k.see("HELLO")
-	k.screenshot("01-rendered-by-user-plugin")
-	k.press("show-answer")
-	k.press("rate-Easy")
-	k.see("fail")
-	k.press("show-answer")
-	k.see("still works")
+	k.see("Water boils at?", "1 card left")
+	k.dontSee("100 °C")
 	k.press("end-study")
-	k.press("plugins")
-	k.see("cannot shout this")
-	k.screenshot("02-error-is-shown")
+	k.see("Add card")
 }
 
-func write(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+// A library that opens but cannot be read stops the app with the error, rather
+// than showing an empty window. Always headless: nothing here can close the
+// native dialog.
+func TestUnreadableLibrary(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	launch(t, data).quit()
+	db, err := sqlite.Open(t.Context(), filepath.Join(data, "kioku.db"), sqlite.OpenOptions{})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if _, err := db.Execute(t.Context(), "DROP TABLE reviews"); err != nil {
 		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), patience)
+	defer cancel()
+	app := exec.CommandContext(ctx, binary)
+	app.Env = append(os.Environ(), "KIOKU_DATA_DIR="+data, "KIOKU_HEADLESS=1")
+	out, err := app.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("the app kept running:\n%s", out)
+	}
+	if err != nil || !strings.Contains(string(out), "no such table: reviews") {
+		t.Fatalf("the app ended with %v:\n%s", err, out)
 	}
 }

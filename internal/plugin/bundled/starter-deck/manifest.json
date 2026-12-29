@@ -1,8 +1,0 @@
-{
-  "id": "starter-deck",
-  "name": "Starter deck",
-  "version": "1.0.0",
-  "description": "Adds a command that creates a small deck of Japanese words, to try Kioku with.",
-  "api": 1,
-  "permissions": ["cards:write"]
-}

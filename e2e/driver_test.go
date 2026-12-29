@@ -176,6 +176,8 @@ func (k *kioku) call(method string, params map[string]any) (json.RawMessage, err
 
 // node is an element of the window, as a screen reader sees it.
 type node struct {
+	ID          string
+	Role        string
 	Key         any
 	Label       string
 	Value       string
@@ -244,6 +246,21 @@ func (k *kioku) dontSee(text string) {
 func (k *kioku) press(key string) {
 	k.t.Helper()
 	k.act(key, map[string]any{"action": "press"})
+}
+
+// pressButton clicks the button with a label, for those without a key.
+func (k *kioku) pressButton(label string) {
+	k.t.Helper()
+	k.until("the button "+label, func() error {
+		for _, n := range k.nodes() {
+			if n.Role == "button" && n.Label == label {
+				_, err := k.call("act", map[string]any{"id": n.ID, "action": "press"})
+				return err
+			}
+		}
+		return fmt.Errorf("it is not there")
+	})
+	k.settle()
 }
 
 // fill replaces the text of the field with a key.

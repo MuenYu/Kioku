@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"log"
 	"reflect"
 
 	s "github.com/egoist/mygo/style"
@@ -18,7 +19,9 @@ func (a *App) deckView(id string) {
 		a.revision.Get()
 		list, err := a.lib.Cards(id, search.Get())
 		if err != nil {
-			return nil // the change that failed was reported already
+			// A memo must not change signals, so this cannot show a toast.
+			log.Printf("list the cards of deck %s: %v", id, err)
+			return nil
 		}
 		return list
 	}, func(x, y []library.Card) bool { return reflect.DeepEqual(x, y) })

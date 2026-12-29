@@ -60,7 +60,7 @@ func (a *App) cardDialog() {
 			})
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.Gap(6)).Children(func() {
 				ui.Text("Preview").Style(small)
-				a.cardPreview(draft)
+				cardPreview(draft)
 			})
 		})
 		ui.Row().Style(s.Gap(8)).Children(func() {
@@ -73,18 +73,13 @@ func (a *App) cardDialog() {
 	})
 }
 
-// cardPreview shows the draft as a study session will, plugins included.
-func (a *App) cardPreview(draft *cardDraft) {
-	type sides struct{ front, back string }
-	rendered := ui.NewMemo(func() sides {
-		front, back := a.plugins.Render(draft.front.Get(), draft.back.Get())
-		return sides{front, back}
-	})
+// cardPreview shows the draft as a study session will.
+func cardPreview(draft *cardDraft) {
 	ui.ScrollView().Style(panel, s.Background(s.Palette.Background), s.Grow(1), s.Basis(0), s.Padding(16), s.Gap(12)).
 		Children(func() {
-			markdown.View(func() string { return rendered.Get().front }, nil)
+			markdown.View(draft.front, nil)
 			ui.Divider()
-			markdown.View(func() string { return rendered.Get().back }, nil)
+			markdown.View(draft.back, nil)
 		})
 }
 

@@ -69,11 +69,8 @@ var (
 	iconDeck    = loadIcon("layers")
 	iconDelete  = loadIcon("trash-2")
 	iconEdit    = loadIcon("pencil")
-	iconFolder  = loadIcon("folder-open")
 	iconPlay    = loadIcon("play")
-	iconPlugin  = loadIcon("puzzle")
 	iconPlus    = loadIcon("plus")
-	iconReload  = loadIcon("refresh-cw")
 	iconToday   = loadIcon("sun")
 )
 

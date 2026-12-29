@@ -14,30 +14,26 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/MuenYu/kioku/internal/library"
-	"github.com/MuenYu/kioku/internal/plugin"
 )
 
 // activityDays is how many days the Today page shows: 26 whole weeks.
 const activityDays = 26 * 7
 
-// Pages, as the sidebar names them. A deck's page is deckPage(id).
-const (
-	pageToday   = "today"
-	pagePlugins = "plugins"
-)
+// pageToday is the home page, as the sidebar names it. A deck's page is
+// deckPage(id).
+const pageToday = "today"
 
 func deckPage(id string) string { return "deck/" + id }
 
 // App is the state of the window.
 type App struct {
-	lib     *library.Library
-	plugins *plugin.Host
+	lib *library.Library
 
 	page     *ui.Signal[string]
 	decks    *ui.Signal[[]library.Deck]
 	activity *ui.Signal[[]int]
-	// revision grows with every change of the library or the plugins.
-	// Views that query them read it, to query again.
+	// revision grows with every change of the library. Views that query it
+	// read this, to query again.
 	revision *ui.Signal[int]
 
 	study      *ui.Signal[*studyCard] // nil unless a session is on
@@ -48,8 +44,9 @@ type App struct {
 	window *ui.Context // set while the window is open
 }
 
-// New returns the state over an open library, with user plugins in pluginDir.
-func New(lib *library.Library, pluginDir string) *App {
+// New returns the state over an open library. It fails if the library cannot
+// be read: there is no window yet to show the error in.
+func New(lib *library.Library) (*App, error) {
 	a := &App{
 		lib:        lib,
 		page:       ui.NewSignal(pageToday),
@@ -61,33 +58,39 @@ func New(lib *library.Library, pluginDir string) *App {
 		deckEditor: ui.NewSignal[*deckDraft](nil),
 		cardEditor: ui.NewSignal[*cardDraft](nil),
 	}
-	a.plugins = plugin.NewHost(lib, pluginDir, a.toast)
-	a.refresh()
-	return a
+	if err := a.recount(); err != nil {
+		return nil, err
+	}
+	return a, nil
 }
 
 // refresh reads the library again after a change.
 func (a *App) refresh() {
-	a.recount()
+	a.report(a.recount())
 	a.revision.Update(func(n int) int { return n + 1 })
 }
 
 // recount reads the counts again. They change with time alone, as cards become
 // due and a new day starts.
-func (a *App) recount() {
-	if decks, err := a.lib.Decks(); a.report(err) {
-		a.decks.Set(decks)
+func (a *App) recount() error {
+	decks, err := a.lib.Decks()
+	if err != nil {
+		return err
 	}
-	if activity, err := a.lib.Activity(activityDays); a.report(err) {
-		a.activity.Set(activity)
+	activity, err := a.lib.Activity(activityDays)
+	if err != nil {
+		return err
 	}
+	a.decks.Set(decks)
+	a.activity.Set(activity)
+	return nil
 }
 
 // recountEveryMinute runs for as long as the window is open.
 func (a *App) recountEveryMinute() {
 	a.window.After(time.Minute, func() {
 		if a.window != nil {
-			a.recount()
+			a.report(a.recount())
 			a.recountEveryMinute()
 		}
 	})
@@ -225,13 +228,12 @@ func (a *App) deleteCard(c library.Card) {
 // studyCard is one step of a study session: a card, first asked, then
 // revealed. Each answer replaces it with the next one.
 type studyCard struct {
-	deckID      string // empty when studying every deck
-	card        library.Card
-	front, back string // as the plugins render them
-	intervals   map[library.Rating]string
-	revealed    *ui.Signal[bool]
-	answered    int  // cards rated so far in this session
-	done        bool // nothing is left; card is empty
+	deckID    string // empty when studying every deck
+	card      library.Card
+	intervals map[library.Rating]string
+	revealed  *ui.Signal[bool]
+	answered  int  // cards rated so far in this session
+	done      bool // nothing is left; card is empty
 }
 
 // StudyAll starts a session over every deck.
@@ -261,7 +263,6 @@ func (a *App) showNext(deckID string, answered int) {
 		return
 	}
 	step.card = card
-	step.front, step.back = a.plugins.Render(card.Front, card.Back)
 	step.intervals = make(map[library.Rating]string, len(intervals))
 	for rating, d := range intervals {
 		step.intervals[rating] = shortDuration(d)
@@ -274,31 +275,11 @@ func (a *App) answer(step *studyCard, rating library.Rating) {
 	if !step.revealed.Peek() || a.study.Peek() != step {
 		return
 	}
-	card, err := a.lib.Answer(step.card.ID, rating)
-	if !a.report(err) {
+	if _, err := a.lib.Answer(step.card.ID, rating); !a.report(err) {
 		return
 	}
-	a.plugins.Reviewed(card, rating)
 	a.refresh()
 	a.showNext(step.deckID, step.answered+1)
 }
 
 func (a *App) endStudy() { a.study.Set(nil) }
-
-// Plugins
-
-func (a *App) setPluginEnabled(id string, on bool) {
-	a.report(a.plugins.SetEnabled(id, on))
-	a.refresh()
-}
-
-func (a *App) reloadPlugins() {
-	a.plugins.Reload()
-	a.refresh()
-	a.toast("Plugins reloaded")
-}
-
-func (a *App) runCommand(id string) {
-	a.report(a.plugins.Run(id))
-	a.refresh()
-}

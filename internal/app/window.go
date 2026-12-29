@@ -47,8 +47,6 @@ func (a *App) pageView(page string) {
 		switch deckID, isDeck := strings.CutPrefix(page, "deck/"); {
 		case isDeck:
 			a.deckView(deckID)
-		case page == pagePlugins:
-			a.pluginsView()
 		default:
 			a.todayView()
 		}
@@ -65,7 +63,6 @@ func (a *App) sidebar() {
 	).Children(func() {
 		ui.Sidebar(a.page, func() {
 			ui.SidebarItem(pageToday, iconToday, "Today").Key(pageToday)
-			ui.SidebarItem(pagePlugins, iconPlugin, "Plugins").Key(pagePlugins)
 			ui.SidebarSectionWith("Decks", nil, ui.SidebarSectionOptions{
 				Action: &ui.SidebarAction{Icon: iconPlus, Label: "New deck", OnClick: a.NewDeck},
 			}, func() {
@@ -86,30 +83,22 @@ func (a *App) sidebar() {
 	})
 }
 
-// commandPalette is the ⌘K list of everything the app and its plugins can do.
+// commandPalette is the ⌘K list of everything the app can do.
 func (a *App) commandPalette() {
 	type action struct {
 		command.Item
 		run func()
 	}
 	actions := func() []action {
-		a.revision.Get()
 		list := []action{
 			{command.Item{ID: "study", Title: "Study all decks", Disabled: a.dueIn("") == 0}, a.StudyAll},
 			{command.Item{ID: "new-deck", Title: "New deck", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}}, a.NewDeck},
 			{command.Item{ID: "today", Title: "Go to Today"}, func() { a.goTo(pageToday) }},
-			{command.Item{ID: "plugins", Title: "Go to Plugins"}, func() { a.goTo(pagePlugins) }},
 		}
 		for _, d := range a.decks.Get() {
 			list = append(list, action{
 				command.Item{ID: deckPage(d.ID), Title: "Go to " + d.Name, Keywords: "deck"},
 				func() { a.goTo(deckPage(d.ID)) },
-			})
-		}
-		for _, c := range a.plugins.Commands() {
-			list = append(list, action{
-				command.Item{ID: "plugin/" + c.ID, Title: c.Title, Detail: c.By, Keywords: "plugin"},
-				func() { a.runCommand(c.ID) },
 			})
 		}
 		return list

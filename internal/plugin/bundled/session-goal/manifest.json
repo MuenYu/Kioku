@@ -1,8 +1,0 @@
-{
-  "id": "session-goal",
-  "name": "Session goal",
-  "version": "1.0.0",
-  "description": "Cheers you on after every 10 cards you review.",
-  "api": 1,
-  "permissions": ["cards:read"]
-}

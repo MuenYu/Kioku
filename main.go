@@ -1,7 +1,7 @@
 // Kioku is a spaced-repetition flashcard app.
 //
 // This file opens the library and the window. The backend is in
-// internal/library and internal/plugin, the interface in internal/app.
+// internal/library, the interface in internal/app.
 package main
 
 import (
@@ -43,7 +43,10 @@ func open() error {
 	if err != nil {
 		return err
 	}
-	state := app.New(lib, filepath.Join(dir, "plugins"))
+	state, err := app.New(lib)
+	if err != nil {
+		return err
+	}
 
 	mygo.App.SetMenu(menu(state))
 	mygo.NewWindow(mygo.WindowOptions{
@@ -60,7 +63,7 @@ func open() error {
 	return nil
 }
 
-// dataDir is where the library and the plugins live. KIOKU_DATA_DIR moves it,
+// dataDir is where the library lives. KIOKU_DATA_DIR moves it,
 // which keeps tests and experiments away from the user's own cards.
 func dataDir() (string, error) {
 	if dir := os.Getenv("KIOKU_DATA_DIR"); dir != "" {
