@@ -114,14 +114,32 @@ func (a *App) ratingButton(step *studyCard, rating library.Rating) {
 		})
 }
 
+// studyDone ends a session. Cards can become due while it shows, as time passes
+// or a deletion is undone: then it offers to go on with the same session.
 func (a *App) studyDone(step *studyCard) {
+	due := func() int { return a.dueIn(step.deckID) }
+	finished := "You finished " + count(step.answered, "review") + ". "
 	ui.Column().Style(appear, s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(12), s.Padding(24)).Children(func() {
 		ui.Box().Style(s.Width(72), s.Height(72), s.Radius(36), s.Align(s.Center), s.Justify(s.Center), s.Background(bannerFill)).
 			Children(func() {
 				ui.Icon(iconCheck).Style(s.Width(32), s.Height(32), s.TextColor(s.Palette.Accent))
 			})
 		ui.Text("Well done").Style(title)
-		ui.Text("You finished " + count(step.answered, "review") + ". Come back when the next ones are due.").Style(muted)
-		ui.PrimaryButton("Done").Key("finish-study").Style(s.Margin(12, 0, 0, 0), s.Padding(10, 28)).OnClick(a.endStudy)
+		ui.Text(func() string {
+			if due() > 0 {
+				return finished + "There is more to study now: " + count(due(), "card") + "."
+			}
+			return finished + "Come back when the next ones are due."
+		}).Style(muted)
+		button := s.Of(s.Margin(12, 0, 0, 0), s.Padding(10, 28))
+		ui.Show(func() bool { return due() > 0 }, func() {
+			ui.Row().Style(s.Gap(10)).Children(func() {
+				ui.Button("Done").Key("finish-study").Style(button).OnClick(a.endStudy)
+				ui.PrimaryButton("Keep studying").Key("keep-studying").Style(button).
+					OnClick(func() { a.showNext(step.deckID, step.answered) })
+			})
+		}, func() {
+			ui.PrimaryButton("Done").Key("finish-study").Style(button).OnClick(a.endStudy)
+		})
 	})
 }

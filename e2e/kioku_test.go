@@ -99,9 +99,9 @@ func TestForgottenCardComesBackBeforeTheSessionEnds(t *testing.T) {
 	k.see("All caught up", "3 reviews today")
 }
 
-// "I rate how well I remembered, by key or by mouse, and each card should wait
-// as long as the button I chose said."
-func TestEachRatingWaitsAsLongAsItsButtonSaid(t *testing.T) {
+// "I rate how well I remembered, by key or by mouse, and want the deck to list
+// each card's next time as the button I chose said."
+func TestDeckListsEachCardsNextTimeAsItsButtonSaid(t *testing.T) {
 	t.Parallel()
 	k := launch(t, t.TempDir())
 	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo",
@@ -227,6 +227,38 @@ func TestUserTakesBackDeletions(t *testing.T) {
 	k.see("Capital of France? Paris")
 	k.dontSee("Capital of Japan?")
 	k.screenshot("05-after-restart")
+}
+
+// "I had finished, then took back a deck I deleted. I want to go on with its
+// card, when I say so."
+func TestUserKeepsStudyingWhenACardComesBackAfterTheEnd(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Music", "Strings on a violin?", "Four")
+	k.addDeck("Geography", "Capital of France?", "Paris")
+	k.click("Delete deck")
+	k.press("study-all")
+	k.see("Strings on a violin?")
+	k.click("Show answer")
+	k.click("Easy, 8d")
+	k.see("You finished 1 review. Come back when the next ones are due.", "0 cards left")
+	k.dontSee("Keep studying")
+	k.screenshot("01-done")
+
+	k.click("Undo")
+	k.see("You finished 1 review. There is more to study now: 1 card.", "1 card left")
+	k.dontSee("Come back")
+	k.dontSee("Capital of France?") // not before the user says so
+	k.screenshot("02-more-to-study")
+	k.click("Keep studying")
+	k.see("Capital of France?", "1 card left")
+	k.screenshot("03-restored-card")
+	k.click("Show answer")
+	k.click("Easy, 8d")
+	k.see("You finished 2 reviews. Come back when the next ones are due.")
+	k.screenshot("04-done-again")
+	k.click("Done")
+	k.see("All caught up", "2 reviews today")
 }
 
 // "I deleted several cards, and one of them was a mistake."
