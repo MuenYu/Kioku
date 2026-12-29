@@ -1,0 +1,5 @@
+/build/
+/.mygo/
+/artifacts/
+mygo_windows_*.syso
+.DS_Store

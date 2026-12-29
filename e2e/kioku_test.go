@@ -1,0 +1,428 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/plugins/sqlite"
+)
+
+// Each test is something a user sets out to do, and what they should then see.
+
+// "I am new here. I want to write my first cards, study them, and find
+// everything as I left it tomorrow."
+func TestNewUserWritesCardsStudiesThemAndFindsThemAfterARestart(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	k := launch(t, data)
+	k.see("Start with a deck")
+	k.screenshot("01-first-run")
+
+	k.press("create-first-deck")
+	k.fill("deck-name", "Geography")
+	k.screenshot("02-new-deck")
+	k.press("save-deck")
+	k.see("No cards yet")
+
+	k.press("add-card")
+	k.fill("card-front", "Capital of **France**?")
+	k.fill("card-back", "# Paris\n\nOn the *Seine*.")
+	k.see("On the Seine.") // the preview, without the Markdown marks
+	k.screenshot("03-write-card")
+	k.press("save-card")
+	k.see("Card added")
+	k.fill("card-front", "Capital of **Japan**?")
+	k.fill("card-back", "Tokyo")
+	k.press("save-card")
+	k.press("close-card")
+	k.see("Capital of France? Paris On the Seine. New", "Capital of Japan? Tokyo New")
+	k.screenshot("04-deck")
+
+	k.press("study-deck")
+	k.see("Capital of France?", "2 cards left")
+	k.dontSee("Paris")
+	k.keys("4") // too early: the answer does not show yet
+	k.see("Capital of France?", "2 cards left")
+	k.screenshot("05-question")
+	k.press("show-answer")
+	k.see("Paris", "Easy, 8d")
+	k.screenshot("06-answer")
+	k.press("rate-Easy")
+	k.see("Capital of Japan?", "1 card left")
+	k.keys("Space", "4") // the same, with the keyboard
+	k.see("Well done", "You finished 2 reviews")
+	k.screenshot("07-done")
+	k.press("finish-study")
+
+	k.quit()
+	k = launch(t, data)
+	k.see("All caught up", "2 reviews today")
+	k.screenshot("08-today-after-restart")
+	k.click("Geography")
+	k.see("Capital of France? Paris On the Seine. in 8d", "Capital of Japan? Tokyo in 8d")
+	k.screenshot("09-deck-after-restart")
+}
+
+// "I want to study everything that is due, and be asked again about what I
+// forgot before I stop."
+func TestForgottenCardComesBackBeforeTheSessionEnds(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris")
+	k.addDeck("Music", "Strings on a violin?", "Four")
+	k.press("today")
+	k.see("2 cards to study")
+	k.screenshot("01-due-in-two-decks")
+
+	k.press("study-all")
+	k.see("Capital of France?", "2 cards left")
+	k.press("show-answer")
+	k.press("rate-Again")
+	k.see("Strings on a violin?")
+	k.screenshot("02-next-deck")
+	k.press("show-answer")
+	k.press("rate-Easy")
+	k.see("Capital of France?", "1 card left")
+	k.dontSee("Paris")
+	k.screenshot("03-forgotten-card-again")
+	k.press("show-answer")
+	k.press("rate-Easy")
+	k.see("Well done", "You finished 3 reviews")
+	k.screenshot("04-done")
+	k.press("finish-study")
+	k.see("All caught up", "3 reviews today")
+}
+
+// "I rate how well I remembered, by key or by mouse, and want the deck to list
+// each card's next time as the button I chose said."
+func TestDeckListsEachCardsNextTimeAsItsButtonSaid(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo",
+		"Capital of Peru?", "Lima", "Capital of Kenya?", "Nairobi")
+	k.press("study-deck")
+	for _, card := range []struct{ question, key string }{
+		{"Capital of France?", "1"}, {"Capital of Japan?", "2"}, {"Capital of Peru?", "3"}, {"Capital of Kenya?", "4"},
+	} {
+		k.see(card.question)
+		k.keys("Space")
+		k.see("Again, 1m", "Hard, 6m", "Good, 10m", "Easy, 8d")
+		k.keys(card.key)
+	}
+	k.press("end-study")
+	k.see("Capital of France? Paris in 1m", "Capital of Japan? Tokyo in 6m",
+		"Capital of Peru? Lima in 10m", "Capital of Kenya? Nairobi in 8d")
+	k.screenshot("01-rated-by-key")
+
+	k.addDeck("Music", "Strings on a violin?", "Four", "Keys on a piano?", "88")
+	k.press("study-deck")
+	k.see("Strings on a violin?")
+	k.click("Show answer")
+	k.screenshot("02-choose-a-rating")
+	k.click("Hard, 6m")
+	k.see("Keys on a piano?")
+	k.click("Show answer")
+	k.click("Good, 10m")
+	k.press("end-study")
+	k.see("Strings on a violin? Four in 6m", "Keys on a piano? 88 in 10m")
+	k.screenshot("03-rated-by-mouse")
+}
+
+// "I made mistakes in a card and in a deck's name. I want to find the card and
+// correct both, and to be told when I leave something out."
+func TestUserFindsAndCorrectsMistakes(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	k := launch(t, data)
+	k.addDeck("Sience", "Water boils at?", "90 °C", "How much is half?", "50%")
+
+	k.fill("search-cards", "BOILS") // on the front, in any case
+	k.see("Water boils at?")
+	k.dontSee("How much is half?")
+	k.fill("search-cards", "50%") // on the back
+	k.see("How much is half?")
+	k.dontSee("Water boils at?")
+	k.fill("search-cards", "melts")
+	k.see("No card matches your search")
+	k.fill("search-cards", "boils")
+	k.screenshot("01-search")
+
+	k.click("Water boils at?")
+	k.see("Edit card")
+	k.fill("card-back", "100 °C")
+	k.screenshot("02-edit-card")
+	k.press("save-card")
+	k.fill("search-cards", "")
+	k.see("Water boils at? 100 °C", "How much is half? 50%")
+
+	k.click("Rename deck")
+	k.fill("deck-name", "Science")
+	k.press("save-deck")
+	k.see("Science")
+	k.dontSee("Sience")
+	k.screenshot("03-corrected")
+
+	k.press("add-card")
+	k.fill("card-back", "An answer without a question")
+	k.keys("CmdOrCtrl+Enter")
+	k.see("a card needs a front", "An answer without a question") // still there to complete
+	k.screenshot("04-told-what-is-missing")
+	k.press("close-card")
+	k.click("New deck")
+	k.keys("Enter")
+	k.see("a deck needs a name")
+	k.keys("Escape")
+
+	k.quit()
+	k = launch(t, data)
+	k.see("2 cards to study")
+	k.click("Science")
+	k.see("Water boils at? 100 °C")
+	k.dontSee("90 °C")
+}
+
+// "I deleted the wrong things. I want them back."
+func TestUserTakesBackDeletions(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	k := launch(t, data)
+	k.addDeck("Music", "Strings on a violin?", "Four")
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo")
+
+	k.click("Delete card Capital of France?")
+	k.see("Deleted card “Capital of France?”")
+	k.dontSee("Capital of France? Paris")
+	k.screenshot("01-card-deleted")
+	k.click("Undo")
+	k.see("Capital of France? Paris")
+	k.dontSee("Deleted")
+	k.screenshot("02-card-restored")
+
+	k.click("Delete deck")
+	k.see("Deleted deck “Geography”", "1 card to study")
+	k.screenshot("03-deck-deleted")
+	k.press("study-all") // the offer waits while the user goes on
+	k.see("Strings on a violin?", "1 card left")
+	k.press("end-study")
+	k.click("Undo")
+	k.see("3 cards to study")
+	k.click("Geography")
+	k.see("Capital of France? Paris", "Capital of Japan? Tokyo")
+	k.screenshot("04-deck-restored")
+
+	k.click("Delete card Capital of Japan?") // this one is meant
+	k.click("Dismiss")
+	k.dontSee("Undo")
+
+	k.quit()
+	k = launch(t, data)
+	k.see("2 cards to study")
+	k.click("Geography")
+	k.see("Capital of France? Paris")
+	k.dontSee("Capital of Japan?")
+	k.screenshot("05-after-restart")
+}
+
+// "I had finished, then took back a deck I deleted. I want to go on with its
+// card, when I say so."
+func TestUserKeepsStudyingWhenACardComesBackAfterTheEnd(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Music", "Strings on a violin?", "Four")
+	k.addDeck("Geography", "Capital of France?", "Paris")
+	k.click("Delete deck")
+	k.press("study-all")
+	k.see("Strings on a violin?")
+	k.click("Show answer")
+	k.click("Easy, 8d")
+	k.see("You finished 1 review. Come back when the next ones are due.", "0 cards left")
+	k.dontSee("Keep studying")
+	k.screenshot("01-done")
+
+	k.click("Undo")
+	k.see("You finished 1 review. There is more to study now: 1 card.", "1 card left")
+	k.dontSee("Come back")
+	k.dontSee("Capital of France?") // not before the user says so
+	k.screenshot("02-more-to-study")
+	k.click("Keep studying")
+	k.see("Capital of France?", "1 card left")
+	k.screenshot("03-restored-card")
+	k.click("Show answer")
+	k.click("Easy, 8d")
+	k.see("You finished 2 reviews. Come back when the next ones are due.")
+	k.screenshot("04-done-again")
+	k.click("Done")
+	k.see("All caught up", "2 reviews today")
+}
+
+// "I deleted several cards, and one of them was a mistake."
+func TestUserTakesBackTheRightOneOfSeveralDeletions(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	k.addDeck("Geography", "Capital of France?", "Paris", "Capital of Japan?", "Tokyo", "Capital of Peru?", "Lima")
+	k.click("Delete card Capital of France?")
+	k.click("Delete card Capital of Japan?")
+	k.click("Delete card Capital of Peru?")
+	k.see("No cards yet", "Deleted card “Capital of Peru?”")
+	k.screenshot("01-latest-deletion")
+
+	k.click("Dismiss") // Peru was meant
+	k.see("Deleted card “Capital of Japan?”")
+	k.screenshot("02-the-one-before")
+	k.click("Undo")
+	k.see("Capital of Japan? Tokyo", "Deleted card “Capital of France?”")
+	k.dontSee("Capital of France? Paris")
+	k.dontSee("Capital of Peru?")
+	k.screenshot("03-only-that-one-is-back")
+}
+
+// "My window is small. While I can still undo, I want to go on with my work."
+func TestOfferToUndoIsNotInTheWayInASmallWindow(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	// The window as the user left it: as small as it gets.
+	state := `{"main": {"x": 0, "y": 40, "width": 760, "height": 520}}`
+	if err := os.WriteFile(filepath.Join(data, "window-state.json"), []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	k := launch(t, data)
+	long := strings.TrimSpace(strings.Repeat("Everything about the capitals of the world ", 8))
+	question := "Which city on the Seine has been the capital of France for most of its history, " +
+		"and is known for its museums, its bridges and its cafés?"
+	answer := "Paris. It has been the capital since the Middle Ages, though the government sat in Versailles, " +
+		"in Bordeaux and in Vichy for a time."
+	k.addDeck("Geography", question, answer)
+	k.addDeck(long, "Any card?", "Yes")
+	k.click("Delete deck")
+	offer := "Deleted deck “" + long + "”"
+	k.see(offer)
+	k.click("Geography")
+	k.see(question + " " + answer)
+	k.screenshot("01-deck")
+
+	k.click("New deck")
+	k.see("Deck name")
+	k.keys("Escape")
+	k.click("Commands")
+	k.see("Go to Today")
+	k.keys("Escape")
+
+	k.click("Study")
+	k.see(question, "Undo")
+	k.click("Show answer")
+	k.see(answer)
+	k.screenshot("02-study")
+	for _, part := range []string{offer, "Undo", "Dismiss"} {
+		k.apart(part, question, answer)
+	}
+	k.click("Easy, 8d")
+	k.see("Well done")
+	k.click("Done")
+	k.press("today")
+	k.click("Undo")
+	k.see("Everything about", "1 card to study")
+}
+
+// "I would rather type than look for buttons." Neither the palette nor the
+// sidebar offers plugins, which Kioku does not have.
+func TestUserGetsAroundWithTheCommandPalette(t *testing.T) {
+	t.Parallel()
+	k := launch(t, t.TempDir())
+	noPlugins := func() {
+		t.Helper()
+		k.dontSee("Plugin")
+		k.dontSee("plugin")
+	}
+	k.see("Start with a deck")
+	noPlugins()
+
+	k.keys("CmdOrCtrl+K")
+	k.see("New deck", "Go to Today")
+	noPlugins()
+	k.screenshot("01-commands")
+	k.typeText("new deck")
+	k.keys("Enter")
+	k.typeText("Science")
+	k.keys("Enter")
+	k.see("Science", "No cards yet")
+	k.screenshot("02-deck-created")
+
+	k.addCards("Water boils at?", "100 °C")
+	k.keys("CmdOrCtrl+K")
+	k.typeText("today")
+	k.keys("Enter")
+	k.see("1 card to study")
+	k.keys("CmdOrCtrl+K")
+	k.typeText("science")
+	k.see("Go to Science")
+	k.screenshot("03-go-to-deck")
+	k.keys("Enter")
+	k.see("Water boils at? 100 °C")
+	k.keys("CmdOrCtrl+K")
+	k.typeText("study all")
+	k.keys("Enter")
+	k.see("Water boils at?", "1 card left")
+	k.screenshot("04-study")
+}
+
+// "My library is damaged. I want to be told, not shown an empty app." Always
+// headless, where the app prints the dialogs it showed: nothing here can read
+// or close a native one.
+func TestUserIsToldWhenTheLibraryCannotBeRead(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	launch(t, data).quit()
+	db, err := sqlite.Open(t.Context(), filepath.Join(data, "kioku.db"), sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Execute(t.Context(), "DROP TABLE reviews"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), patience)
+	defer cancel()
+	app := exec.CommandContext(ctx, binary)
+	app.Env = append(os.Environ(), "KIOKU_DATA_DIR="+data, "KIOKU_HEADLESS=1")
+	out, err := app.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("the app kept running:\n%s", out)
+	}
+	if err != nil {
+		t.Errorf("the app did not end cleanly: %v", err)
+	}
+	if want := "dialog: Kioku could not open your library | sqlite: no such table: reviews"; !strings.Contains(string(out), want) {
+		t.Errorf("the app did not show %q:\n%s", want, out)
+	}
+}
+
+// addDeck creates a deck with cards, given as fronts and backs in turn, and
+// leaves its page open.
+func (k *kioku) addDeck(name string, sides ...string) {
+	k.t.Helper()
+	k.click("New deck")
+	k.fill("deck-name", name)
+	k.press("save-deck")
+	k.see("No cards yet")
+	k.addCards(sides...)
+}
+
+func (k *kioku) addCards(sides ...string) {
+	k.t.Helper()
+	k.press("add-card")
+	for i := 0; i < len(sides); i += 2 {
+		k.fill("card-front", sides[i])
+		k.fill("card-back", sides[i+1])
+		k.press("save-card")
+	}
+	k.press("close-card")
+}
