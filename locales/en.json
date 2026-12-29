@@ -1,0 +1,589 @@
+{
+  "@@locale": "en",
+  "startupErrorTitle": "Kioku could not open your library",
+  "@startupErrorTitle": {
+    "description": "Title of the dialog shown instead of the app when it cannot start. Kioku is the app's name and stays as it is. The library is all of the user's decks and cards. A technical detail in English follows."
+  },
+  "errorTitle": "Something went wrong",
+  "@errorTitle": {
+    "description": "Title of a short message about anything that failed. A line below it says what."
+  },
+  "errorEmptyName": "a deck needs a name",
+  "@errorEmptyName": {
+    "description": "The line below errorTitle, when the user tries to save a deck without a name. A deck is a named group of flashcards."
+  },
+  "errorEmptyFront": "a card needs a front",
+  "@errorEmptyFront": {
+    "description": "The line below errorTitle, when the user tries to save a flashcard without a question. The front is the side with the question."
+  },
+  "menuFile": "File",
+  "@menuFile": {
+    "description": "Menu in the macOS menu bar, holding menuNewDeck and menuStudyAllDecks. Use the word macOS uses."
+  },
+  "menuNewDeck": "New Deck",
+  "@menuNewDeck": {
+    "description": "Item of the File menu: asks for the name of a new deck, a named group of flashcards."
+  },
+  "menuStudyAllDecks": "Study All Decks",
+  "@menuStudyAllDecks": {
+    "description": "Item of the File menu, an action: starts a study session with the due cards of every deck."
+  },
+  "menuView": "View",
+  "@menuView": {
+    "description": "Menu in the macOS menu bar, a noun, holding only the full screen item. Use the word macOS uses."
+  },
+  "sidebarLabel": "Navigation",
+  "@sidebarLabel": {
+    "description": "Read by screen readers only: the name of the sidebar, which leads to the Today page and to each deck."
+  },
+  "sidebarToday": "Today",
+  "@sidebarToday": {
+    "description": "Item of the sidebar: the home page, which shows what there is to study today."
+  },
+  "sidebarDecks": "Decks",
+  "@sidebarDecks": {
+    "description": "Heading above the list of the user's decks in the sidebar. A deck is a named group of flashcards."
+  },
+  "sidebarNewDeck": "New deck",
+  "@sidebarNewDeck": {
+    "description": "Button beside the heading sidebarDecks, showing only a plus sign, so this is its tooltip and what screen readers say. Creates a deck."
+  },
+  "sidebarDue": "{count, plural, one {{count, number, ::group-off} card due} other {{count, number, ::group-off} cards due}}",
+  "@sidebarDue": {
+    "description": "Read by screen readers only: the number beside a deck in the sidebar. Due cards are those to study now.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "sidebarCommands": "Commands",
+  "@sidebarCommands": {
+    "description": "Button at the bottom of the sidebar. Opens the command palette, a searchable list of what the app can do."
+  },
+  "paletteLabel": "Commands",
+  "@paletteLabel": {
+    "description": "Read by screen readers only: the name of the command palette, a searchable list of what the app can do."
+  },
+  "palettePlaceholder": "What do you want to do?",
+  "@palettePlaceholder": {
+    "description": "In the empty search field of the command palette."
+  },
+  "paletteStudyAll": "Study all decks",
+  "@paletteStudyAll": {
+    "description": "Command, an action: starts a study session with the due cards of every deck."
+  },
+  "paletteNewDeck": "New deck",
+  "@paletteNewDeck": {
+    "description": "Command: asks for the name of a new deck."
+  },
+  "paletteGoToToday": "Go to Today",
+  "@paletteGoToToday": {
+    "description": "Command: opens the page that sidebarToday names. Use the same name for it."
+  },
+  "paletteGoToDeck": "Go to {deck}",
+  "@paletteGoToDeck": {
+    "description": "Command: opens the page of a deck.",
+    "placeholders": {
+      "deck": {
+        "type": "String",
+        "example": "Geography"
+      }
+    }
+  },
+  "paletteGoToDeckKeywords": "deck",
+  "@paletteGoToDeckKeywords": {
+    "description": "Never shown. Words that also find the commands paletteGoToDeck when the user types them into the command palette, separated by spaces."
+  },
+  "todayGreetingNight": "Good night",
+  "@todayGreetingNight": {
+    "description": "Greeting at the top of the home page from midnight to 5 in the morning, to someone who is about to study."
+  },
+  "todayGreetingMorning": "Good morning",
+  "@todayGreetingMorning": {
+    "description": "Greeting at the top of the home page from 5 in the morning to noon."
+  },
+  "todayGreetingAfternoon": "Good afternoon",
+  "@todayGreetingAfternoon": {
+    "description": "Greeting at the top of the home page from noon to 6 in the evening."
+  },
+  "todayGreetingEvening": "Good evening",
+  "@todayGreetingEvening": {
+    "description": "Greeting at the top of the home page from 6 in the evening to midnight."
+  },
+  "todayWelcomeTitle": "Start with a deck",
+  "@todayWelcomeTitle": {
+    "description": "Title on the home page while the user has no deck yet. A deck is a named group of flashcards."
+  },
+  "todayWelcomeText": "A deck holds the cards you want to remember. Kioku asks about each one just before you would forget it.",
+  "@todayWelcomeText": {
+    "description": "Below todayWelcomeTitle. Kioku is the app's name and stays as it is. Cards are flashcards."
+  },
+  "todayWelcomeCreate": "Create a deck",
+  "@todayWelcomeCreate": {
+    "description": "Button below todayWelcomeText."
+  },
+  "todayDecks": "Decks",
+  "@todayDecks": {
+    "description": "Heading above the user's decks on the home page."
+  },
+  "todayActivity": "Activity",
+  "@todayActivity": {
+    "description": "Heading above a chart of how many cards the user reviewed each day."
+  },
+  "todayCaughtUp": "All caught up",
+  "@todayCaughtUp": {
+    "description": "Large text on the home page when no card is due: the user has studied everything there is for now."
+  },
+  "todayToStudy": "{count, plural, one {{count, number, ::group-off} card to study} other {{count, number, ::group-off} cards to study}}",
+  "@todayToStudy": {
+    "description": "Large text on the home page: how many cards are due now in all decks.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "todayReviews": "{count, plural, one {{count, number, ::group-off} review today} other {{count, number, ::group-off} reviews today}}",
+  "@todayReviews": {
+    "description": "Below todayToStudy or todayCaughtUp: how many times the user has rated a card today. Also shown for 0.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "todayStudyNow": "Study now",
+  "@todayStudyNow": {
+    "description": "Button beside todayToStudy: starts a study session with the due cards of every deck."
+  },
+  "todayDeckCards": "{count, plural, one {{count, number, ::group-off} card} other {{count, number, ::group-off} cards}}",
+  "@todayDeckCards": {
+    "description": "On a deck's tile on the home page: how many cards the deck has. Also shown for 0.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "120"
+      }
+    }
+  },
+  "todayDeckDue": "{count, number, ::group-off} due",
+  "@todayDeckDue": {
+    "description": "On a deck's tile, beside todayDeckCards: how many of its cards are due, that is, to study now. Little space.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "todayActivitySummary": "{reviews, plural, one {{reviews, number, ::group-off} review} other {{reviews, number, ::group-off} reviews}} in the last {weeks} weeks",
+  "@todayActivitySummary": {
+    "description": "Below the activity chart: how many times the user rated a card in the time the chart covers. Also shown for 0 reviews.",
+    "placeholders": {
+      "reviews": {
+        "type": "int",
+        "example": "340"
+      },
+      "weeks": {
+        "type": "int",
+        "example": "26"
+      }
+    }
+  },
+  "deckRename": "Rename deck",
+  "@deckRename": {
+    "description": "Button on a deck's page showing only a pencil, so this is its tooltip and what screen readers say."
+  },
+  "deckDelete": "Delete deck",
+  "@deckDelete": {
+    "description": "Button on a deck's page showing only a bin, so this is its tooltip and what screen readers say. Deletes at once, and the app then offers to undo it."
+  },
+  "deckStatToStudy": "To study",
+  "@deckStatToStudy": {
+    "description": "Below a large number on a deck's page: how many of its cards are due now."
+  },
+  "deckStatNew": "New",
+  "@deckStatNew": {
+    "description": "Below a large number on a deck's page: how many of its cards were never studied. An adjective for cards."
+  },
+  "deckStatTotal": "Total",
+  "@deckStatTotal": {
+    "description": "Below a large number on a deck's page: how many cards it has in all."
+  },
+  "deckStudy": "Study",
+  "@deckStudy": {
+    "description": "Button on a deck's page, a verb: starts a study session with the deck's due cards."
+  },
+  "deckAddCard": "Add card",
+  "@deckAddCard": {
+    "description": "Button on a deck's page: opens the dialog that writes a new flashcard."
+  },
+  "deckSearch": "Search cards",
+  "@deckSearch": {
+    "description": "In the empty search field on a deck's page, an action. Screen readers also call the field this."
+  },
+  "deckCards": "Cards",
+  "@deckCards": {
+    "description": "Read by screen readers only: the name of the list of a deck's flashcards."
+  },
+  "deckNoMatch": "No card matches your search.",
+  "@deckNoMatch": {
+    "description": "In place of the list of cards, when the search finds none."
+  },
+  "deckEmpty": "No cards yet. Add the first one.",
+  "@deckEmpty": {
+    "description": "In place of the list of cards, when the deck has none."
+  },
+  "deckDeleteCard": "Delete card {card}",
+  "@deckDeleteCard": {
+    "description": "Button at the end of a card's row showing only a bin, so this is its tooltip and what screen readers say.",
+    "placeholders": {
+      "card": {
+        "type": "String",
+        "example": "Capital of France?"
+      }
+    }
+  },
+  "cardNew": "New",
+  "@cardNew": {
+    "description": "At the end of a card's row in a deck's list, in place of the time until it returns: the card was never studied. An adjective for a card. Very little space."
+  },
+  "cardDue": "Due",
+  "@cardDue": {
+    "description": "At the end of a card's row in a deck's list, in place of the time until it returns: the card is to be studied now. Very little space."
+  },
+  "cardDueInMinutes": "in {minutes}m",
+  "@cardDueInMinutes": {
+    "description": "At the end of a card's row in a deck's list: in how many minutes the card is to be studied again. Abbreviate the unit: there is room for about 8 letters.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "10"
+      }
+    }
+  },
+  "cardDueInHours": "in {hours}h",
+  "@cardDueInHours": {
+    "description": "At the end of a card's row in a deck's list: in how many hours the card is to be studied again. Abbreviate the unit: there is room for about 8 letters.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "cardDueInDays": "in {days}d",
+  "@cardDueInDays": {
+    "description": "At the end of a card's row in a deck's list: in how many days the card is to be studied again. Abbreviate the unit: there is room for about 8 letters.",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "cardDueInMonths": "in {months}mo",
+  "@cardDueInMonths": {
+    "description": "At the end of a card's row in a deck's list: in how many months the card is to be studied again. Abbreviate the unit: there is room for about 8 letters.",
+    "placeholders": {
+      "months": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "cardDueInYears": "in {years, number, ::.0}y",
+  "@cardDueInYears": {
+    "description": "At the end of a card's row in a deck's list: in how many years the card is to be studied again. Abbreviate the unit: there is room for about 8 letters.",
+    "placeholders": {
+      "years": {
+        "type": "double",
+        "example": "2.5"
+      }
+    }
+  },
+  "waitMinutes": "{minutes}m",
+  "@waitMinutes": {
+    "description": "On a rating button in a study session: the card returns after this many minutes if the user chooses it. Abbreviate the unit: there is little space.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "10"
+      }
+    }
+  },
+  "waitHours": "{hours}h",
+  "@waitHours": {
+    "description": "On a rating button in a study session: the card returns after this many hours if the user chooses it. Abbreviate the unit: there is little space.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "waitDays": "{days}d",
+  "@waitDays": {
+    "description": "On a rating button in a study session: the card returns after this many days if the user chooses it. Abbreviate the unit: there is little space.",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "waitMonths": "{months}mo",
+  "@waitMonths": {
+    "description": "On a rating button in a study session: the card returns after this many months if the user chooses it. Abbreviate the unit: there is little space.",
+    "placeholders": {
+      "months": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "waitYears": "{years, number, ::.0}y",
+  "@waitYears": {
+    "description": "On a rating button in a study session: the card returns after this many years if the user chooses it. Abbreviate the unit: there is little space.",
+    "placeholders": {
+      "years": {
+        "type": "double",
+        "example": "2.5"
+      }
+    }
+  },
+  "deckDialogNew": "New deck",
+  "@deckDialogNew": {
+    "description": "Title of the dialog that asks for the name of a new deck."
+  },
+  "deckDialogRename": "Rename deck",
+  "@deckDialogRename": {
+    "description": "Title of the dialog that changes a deck's name."
+  },
+  "deckDialogName": "Deck name",
+  "@deckDialogName": {
+    "description": "Read by screen readers only: the text field for the name of a deck."
+  },
+  "deckDialogExample": "Japanese",
+  "@deckDialogExample": {
+    "description": "In the empty text field for the name of a deck, as an example of one: a subject somebody may learn, here the language. Another subject will do if it suits the readers better."
+  },
+  "deckDialogCancel": "Cancel",
+  "@deckDialogCancel": {
+    "description": "Button that closes the dialog without creating or renaming the deck."
+  },
+  "deckDialogCreate": "Create",
+  "@deckDialogCreate": {
+    "description": "Button that creates the deck."
+  },
+  "deckDialogSaveName": "Rename",
+  "@deckDialogSaveName": {
+    "description": "Button that gives the deck its new name."
+  },
+  "cardDialogNew": "New card",
+  "@cardDialogNew": {
+    "description": "Title of the dialog that writes a new flashcard."
+  },
+  "cardDialogEdit": "Edit card",
+  "@cardDialogEdit": {
+    "description": "Title of the dialog that changes a flashcard."
+  },
+  "cardDialogFront": "Front",
+  "@cardDialogFront": {
+    "description": "Label of the field for the front of a flashcard, the side with the question."
+  },
+  "cardDialogFrontHint": "What to ask",
+  "@cardDialogFrontHint": {
+    "description": "In the empty field for the front of a flashcard: what the user should write there."
+  },
+  "cardDialogBack": "Back",
+  "@cardDialogBack": {
+    "description": "Label of the field for the back of a flashcard, the side with the answer. Not a way back."
+  },
+  "cardDialogBackHint": "The answer",
+  "@cardDialogBackHint": {
+    "description": "In the empty field for the back of a flashcard: what the user should write there."
+  },
+  "cardDialogHelp": "Type # for a heading, - for a list, ** around bold. {indentKeys} indents, {saveKeys} saves.",
+  "@cardDialogHelp": {
+    "description": "Small help below the fields of a flashcard. The characters #, - and ** are Markdown, to be typed as they are.",
+    "placeholders": {
+      "indentKeys": {
+        "type": "String",
+        "example": "⌘]"
+      },
+      "saveKeys": {
+        "type": "String",
+        "example": "⌘↩"
+      }
+    }
+  },
+  "cardDialogDone": "Done",
+  "@cardDialogDone": {
+    "description": "Button that closes the dialog for new flashcards. It stays open after each card, so that several can be written."
+  },
+  "cardDialogCancel": "Cancel",
+  "@cardDialogCancel": {
+    "description": "Button that closes the dialog without changing the flashcard."
+  },
+  "cardDialogAdd": "Add card",
+  "@cardDialogAdd": {
+    "description": "Button that adds the new flashcard to the deck."
+  },
+  "cardDialogSave": "Save",
+  "@cardDialogSave": {
+    "description": "Button that saves the changes to a flashcard."
+  },
+  "cardAdded": "Card added",
+  "@cardAdded": {
+    "description": "Short message after a new flashcard was added to its deck."
+  },
+  "discardTitle": "Discard what you wrote?",
+  "@discardTitle": {
+    "description": "Title of a question, when the user closes the dialog of a flashcard with text that is not saved."
+  },
+  "discardText": "It is not saved yet.",
+  "@discardText": {
+    "description": "Below discardTitle. “It” is what the user wrote."
+  },
+  "discardConfirm": "Discard",
+  "@discardConfirm": {
+    "description": "Button that answers discardTitle: the text is lost."
+  },
+  "discardKeepEditing": "Keep editing",
+  "@discardKeepEditing": {
+    "description": "Button that answers discardTitle: goes back to the dialog, with the text still there."
+  },
+  "studyNothing": "Nothing to study right now",
+  "@studyNothing": {
+    "description": "Short message when the user starts a study session but no card is due."
+  },
+  "studyEnd": "End session",
+  "@studyEnd": {
+    "description": "Button at the top of a study session showing only an arrow to the left, so this is its tooltip and what screen readers say."
+  },
+  "studyProgress": "Session progress",
+  "@studyProgress": {
+    "description": "Read by screen readers only: the name of the bar that shows how much of the study session is done."
+  },
+  "studyLeft": "{count, plural, one {{count, number, ::group-off} card left} other {{count, number, ::group-off} cards left}}",
+  "@studyLeft": {
+    "description": "At the top of a study session: how many cards are still to study in it. Also shown for 0.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "studyUndoRating": "Undo rating",
+  "@studyUndoRating": {
+    "description": "Button at the top of a study session, an action: takes the latest rating back and shows its card again. Not the same as undoButton, which can show at the same time."
+  },
+  "studyCard": "Card",
+  "@studyCard": {
+    "description": "Read by screen readers only: the name of the flashcard that a study session shows."
+  },
+  "studyShowAnswer": "Show answer",
+  "@studyShowAnswer": {
+    "description": "Button below the question in a study session."
+  },
+  "ratingAgain": "Again",
+  "@ratingAgain": {
+    "description": "Rating button in a study session, the lowest of four: the user had forgotten the card and will soon be asked again. One short word."
+  },
+  "ratingHard": "Hard",
+  "@ratingHard": {
+    "description": "Rating button in a study session, the second of four: the user remembered the card with difficulty. One short word."
+  },
+  "ratingGood": "Good",
+  "@ratingGood": {
+    "description": "Rating button in a study session, the third of four: the user remembered the card. One short word."
+  },
+  "ratingEasy": "Easy",
+  "@ratingEasy": {
+    "description": "Rating button in a study session, the highest of four: the user remembered the card without effort. One short word."
+  },
+  "ratingLabel": "{rating}, {wait}",
+  "@ratingLabel": {
+    "description": "Read by screen readers only: a rating button with one of the ratings (ratingAgain and so on) and how long until the card returns (waitDays and so on).",
+    "placeholders": {
+      "rating": {
+        "type": "String",
+        "example": "Easy"
+      },
+      "wait": {
+        "type": "String",
+        "example": "8d"
+      }
+    }
+  },
+  "studyDoneTitle": "Well done",
+  "@studyDoneTitle": {
+    "description": "Praise at the end of a study session."
+  },
+  "studyDone": "You finished {reviews, plural, one {{reviews, number, ::group-off} review} other {{reviews, number, ::group-off} reviews}}. Come back when the next ones are due.",
+  "@studyDone": {
+    "description": "Below studyDoneTitle. A review is one card that the user rated. The next ones are the next cards. Also shown for 0.",
+    "placeholders": {
+      "reviews": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "studyDoneMore": "You finished {reviews, plural, one {{reviews, number, ::group-off} review} other {{reviews, number, ::group-off} reviews}}. There is more to study now: {cards, plural, one {{cards, number, ::group-off} card} other {{cards, number, ::group-off} cards}}.",
+  "@studyDoneMore": {
+    "description": "Below studyDoneTitle in place of studyDone, when further cards became due in the meantime. A review is one card that the user rated.",
+    "placeholders": {
+      "reviews": {
+        "type": "int",
+        "example": "12"
+      },
+      "cards": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "studyDoneClose": "Done",
+  "@studyDoneClose": {
+    "description": "Button that leaves the finished study session."
+  },
+  "studyDoneContinue": "Keep studying",
+  "@studyDoneContinue": {
+    "description": "Button that goes on with the cards that studyDoneMore names."
+  },
+  "undoDeletedCard": "Deleted card “{card}”",
+  "@undoDeletedCard": {
+    "description": "In a bar at the bottom of the window, beside undoButton, after the user deleted a flashcard. Screen readers also say it.",
+    "placeholders": {
+      "card": {
+        "type": "String",
+        "example": "Capital of France?"
+      }
+    }
+  },
+  "undoDeletedDeck": "Deleted deck “{deck}”",
+  "@undoDeletedDeck": {
+    "description": "In a bar at the bottom of the window, beside undoButton, after the user deleted a deck. Screen readers also say it.",
+    "placeholders": {
+      "deck": {
+        "type": "String",
+        "example": "Geography"
+      }
+    }
+  },
+  "undoButton": "Undo",
+  "@undoButton": {
+    "description": "Button beside undoDeletedCard or undoDeletedDeck, an action: brings back what was deleted."
+  },
+  "undoDismiss": "Dismiss",
+  "@undoDismiss": {
+    "description": "Button beside undoButton showing only a cross, so this is its tooltip and what screen readers say. Hides the offer to undo."
+  }
+}

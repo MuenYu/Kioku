@@ -15,6 +15,7 @@ import (
 
 	"github.com/MuenYu/kioku/internal/app"
 	"github.com/MuenYu/kioku/internal/library"
+	"github.com/MuenYu/kioku/locales"
 )
 
 func main() {
@@ -30,7 +31,7 @@ func main() {
 			log.Println(err)
 			mygo.Dialog.Message(mygo.MessageOptions{
 				Type:    mygo.MessageError,
-				Message: "Kioku could not open your library",
+				Message: locales.StartupErrorTitle(),
 				Detail:  err.Error(),
 			})
 			mygo.App.Quit()
@@ -76,14 +77,14 @@ func open() error {
 func menu(state *app.App) *mygo.Menu {
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
-		{Label: "File", Submenu: []*mygo.MenuItem{
-			{Label: "New Deck", Accelerator: "CmdOrCtrl+N", Click: func(*mygo.MenuItem, *mygo.Window) { state.NewDeck() }},
-			{Label: "Study All Decks", Click: func(*mygo.MenuItem, *mygo.Window) { state.StudyAll() }},
+		{Label: locales.MenuFile(), Submenu: []*mygo.MenuItem{
+			{Label: locales.MenuNewDeck(), Accelerator: "CmdOrCtrl+N", Click: func(*mygo.MenuItem, *mygo.Window) { state.NewDeck() }},
+			{Label: locales.MenuStudyAllDecks(), Click: func(*mygo.MenuItem, *mygo.Window) { state.StudyAll() }},
 			mygo.Separator(),
 			{Role: mygo.RoleClose},
 		}},
 		{Role: mygo.RoleEditMenu},
-		{Label: "View", Submenu: []*mygo.MenuItem{{Role: mygo.RoleToggleFullScreen}}},
+		{Label: locales.MenuView(), Submenu: []*mygo.MenuItem{{Role: mygo.RoleToggleFullScreen}}},
 		{Role: mygo.RoleWindowMenu},
 	})
 }

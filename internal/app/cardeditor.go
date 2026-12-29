@@ -10,6 +10,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/richtext"
+
+	"github.com/MuenYu/kioku/locales"
 )
 
 // cardDraft is the card being written (no id) or edited.
@@ -79,9 +81,10 @@ func (a *App) cardDialog() {
 		}
 	})
 	ui.DialogFor(a.cardEditor, func(draft *cardDraft, dialog ui.Element) {
-		name, action, isNew := "Edit card", "Save", draft.id == ""
+		name, action, closeLabel := locales.CardDialogEdit(), locales.CardDialogSave(), locales.CardDialogCancel()
+		isNew := draft.id == ""
 		if isNew {
-			name, action = "New card", "Add card"
+			name, action, closeLabel = locales.CardDialogNew(), locales.CardDialogAdd(), locales.CardDialogDone()
 		}
 		var front, back, closing ui.Element
 		save := func() {
@@ -92,7 +95,7 @@ func (a *App) cardDialog() {
 				a.dropCard()
 				return
 			}
-			a.toast("Card added")
+			a.toast(locales.CardAdded())
 			draft.front.doc.SetText(richtext.Text{})
 			draft.back.doc.SetText(richtext.Text{})
 			front.Focus()
@@ -100,24 +103,24 @@ func (a *App) cardDialog() {
 		dialog.Label(name).Style(s.Width(720), s.Padding(22), s.Gap(16), s.Radius(16))
 		ui.Text(name).Style(heading)
 		ui.Column().Style(s.Gap(6)).Children(func() {
-			ui.Text("Front").Style(small)
-			front = cardField(draft.front, "Front", "What to ask", &closing, &back).Key("card-front")
+			ui.Text(locales.CardDialogFront()).Style(small)
+			front = cardField(draft.front, locales.CardDialogFront(), locales.CardDialogFrontHint(), &closing, &back).Key("card-front")
 			front.Focus()
-			ui.Text("Back").Style(small, s.Margin(8, 0, 0, 0))
-			back = cardField(draft.back, "Back", "The answer", &front, &closing).Key("card-back")
+			ui.Text(locales.CardDialogBack()).Style(small, s.Margin(8, 0, 0, 0))
+			back = cardField(draft.back, locales.CardDialogBack(), locales.CardDialogBackHint(), &front, &closing).Key("card-back")
 		})
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			ui.Text("Type # for a heading, - for a list, ** around bold. "+ui.ShortcutText(ui.Cmd, ui.KeyBracketRight)+
-				" indents, "+ui.ShortcutText(ui.Cmd, ui.KeyEnter)+" saves.").Style(small, s.Grow(1), s.Basis(0))
-			closing = ui.Button(map[bool]string{true: "Done", false: "Cancel"}[isNew]).Key("close-card").OnClick(a.closeCard)
+			ui.Text(locales.CardDialogHelp(ui.ShortcutText(ui.Cmd, ui.KeyBracketRight), ui.ShortcutText(ui.Cmd, ui.KeyEnter))).
+				Style(small, s.Grow(1), s.Basis(0))
+			closing = ui.Button(closeLabel).Key("close-card").OnClick(a.closeCard)
 			ui.PrimaryButton(action).Key("save-card").OnClick(save).
 				Disabled(func() bool { return draft.front.markdown() == "" })
 		})
 		ui.Shortcut(ui.Cmd, ui.KeyEnter, save)
 	})
-	ui.AlertDialog(a.askDiscard, "Discard what you wrote?", "It is not saved yet.",
-		ui.AlertButton{Label: "Discard", Destructive: true, OnClick: a.dropCard},
-		ui.AlertButton{Label: "Keep editing"})
+	ui.AlertDialog(a.askDiscard, locales.DiscardTitle(), locales.DiscardText(),
+		ui.AlertButton{Label: locales.DiscardConfirm(), Destructive: true, OnClick: a.dropCard},
+		ui.AlertButton{Label: locales.DiscardKeepEditing()})
 }
 
 // cardField edits a side as formatted text. Tab always goes on to the next

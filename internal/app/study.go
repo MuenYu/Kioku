@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/MuenYu/kioku/internal/library"
+	"github.com/MuenYu/kioku/locales"
 )
 
 var ratingKeys = map[library.Rating]ui.Key{
@@ -52,18 +53,18 @@ func (a *App) studyBar() {
 		s.NoShrink(true), s.Gap(16), s.Height(52),
 		s.Padding(func() s.Edges { return s.Pad(0, 24, 0, bar.Get().Left+20) }),
 	).Children(func() {
-		iconButton(iconBack, "End session", a.endStudy).Key("end-study")
-		ui.ProgressBar(progress).Label("Session progress").Style(s.Grow(1), s.Height(6), s.Radius(3))
+		iconButton(iconBack, locales.StudyEnd(), a.endStudy).Key("end-study")
+		ui.ProgressBar(progress).Label(locales.StudyProgress()).Style(s.Grow(1), s.Height(6), s.Radius(3))
 		ui.Text(func() string {
 			if step := a.study.Get(); step != nil {
-				return count(a.dueIn(step.deckID), "card") + " left"
+				return locales.StudyLeft(a.dueIn(step.deckID))
 			}
 			return ""
 		}).Style(small)
 		ui.Show(a.canUndoAnswer, func() {
 			// It outlives the step it acts on. Were it to take the focus when
 			// clicked, the next Space would undo again, not show the answer.
-			withIcon(ui.Button(""), iconUndo, "Undo rating").Key("undo-rating").KeepFocus().
+			withIcon(ui.Button(""), iconUndo, locales.StudyUndoRating()).Key("undo-rating").KeepFocus().
 				Tooltip(ui.ShortcutText(0, undoKey)).OnClick(a.undoAnswer)
 		})
 	})
@@ -92,7 +93,7 @@ func (a *App) studyStep(step *studyCard) {
 
 	ui.ScrollView().Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.MinHeight(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(24)).Children(func() {
-			ui.Column().Style(studyPanel).Label("Card").Role(ui.RoleArticle).Children(func() {
+			ui.Column().Style(studyPanel).Label(locales.StudyCard()).Role(ui.RoleArticle).Children(func() {
 				markdown.View(step.card.Front, &studyText)
 				ui.Show(step.revealed, func() {
 					ui.Column().Style(appear, s.Gap(24)).Children(func() {
@@ -109,50 +110,61 @@ func (a *App) studyStep(step *studyCard) {
 				a.ratingButton(step, rating)
 			}
 		}, func() {
-			ui.PrimaryButton("Show answer").Key("show-answer").Tooltip("Space").OnClick(reveal).
+			ui.PrimaryButton(locales.StudyShowAnswer()).Key("show-answer").Tooltip(ui.ShortcutText(0, ui.KeySpace)).OnClick(reveal).
 				Style(s.Padding(14, 40), s.Radius(12), s.FontSize(15))
 		})
 	})
 }
 
 func (a *App) ratingButton(step *studyCard, rating library.Rating) {
-	color := ratingColors[rating]
-	ui.Button("").Label(rating.String()+", "+step.intervals[rating]).Key("rate-"+rating.String()).
+	name, wait, color := ratingName(rating), step.intervals[rating], ratingColors[rating]
+	ui.Button("").Label(locales.RatingLabel(name, wait)).Key("rate-"+rating.String()).
 		Tooltip(ui.ShortcutText(0, ratingKeys[rating])).
 		OnClick(func() { a.answer(step, rating) }).
 		Style(s.Width(116), s.Direction(s.Vertical), s.Align(s.Center), s.Gap(2), s.Padding(10), s.Radius(12)).
 		Children(func() {
-			ui.Text(rating.String()).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(color))
-			ui.Text(step.intervals[rating]).Style(small)
+			ui.Text(name).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(color))
+			ui.Text(wait).Style(small)
 		})
+}
+
+func ratingName(rating library.Rating) string {
+	switch rating {
+	case library.Again:
+		return locales.RatingAgain()
+	case library.Hard:
+		return locales.RatingHard()
+	case library.Good:
+		return locales.RatingGood()
+	}
+	return locales.RatingEasy()
 }
 
 // studyDone ends a session. Cards can become due while it shows, as time passes
 // or a deletion is undone: then it offers to go on with the same session.
 func (a *App) studyDone(step *studyCard) {
 	due := func() int { return a.dueIn(step.deckID) }
-	finished := "You finished " + count(len(step.reviews), "review") + ". "
 	ui.Column().Style(appear, s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(12), s.Padding(24)).Children(func() {
 		ui.Box().Style(s.Width(72), s.Height(72), s.Radius(36), s.Align(s.Center), s.Justify(s.Center), s.Background(bannerFill)).
 			Children(func() {
 				ui.Icon(iconCheck).Style(s.Width(32), s.Height(32), s.TextColor(s.Palette.Accent))
 			})
-		ui.Text("Well done").Style(title)
+		ui.Text(locales.StudyDoneTitle()).Style(title)
 		ui.Text(func() string {
 			if due() > 0 {
-				return finished + "There is more to study now: " + count(due(), "card") + "."
+				return locales.StudyDoneMore(len(step.reviews), due())
 			}
-			return finished + "Come back when the next ones are due."
+			return locales.StudyDone(len(step.reviews))
 		}).Style(muted)
 		button := s.Of(s.Margin(12, 0, 0, 0), s.Padding(10, 28))
 		ui.Show(func() bool { return due() > 0 }, func() {
 			ui.Row().Style(s.Gap(10)).Children(func() {
-				ui.Button("Done").Key("finish-study").Style(button).OnClick(a.endStudy)
-				ui.PrimaryButton("Keep studying").Key("keep-studying").Style(button).
+				ui.Button(locales.StudyDoneClose()).Key("finish-study").Style(button).OnClick(a.endStudy)
+				ui.PrimaryButton(locales.StudyDoneContinue()).Key("keep-studying").Style(button).
 					OnClick(func() { a.showNext(step.deckID, step.reviews) })
 			})
 		}, func() {
-			ui.PrimaryButton("Done").Key("finish-study").Style(button).OnClick(a.endStudy)
+			ui.PrimaryButton(locales.StudyDoneClose()).Key("finish-study").Style(button).OnClick(a.endStudy)
 		})
 	})
 }

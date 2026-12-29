@@ -26,6 +26,16 @@ does not know, such as a `---` line. So a side is only written anew if its text 
 
 Tab goes to the next field, also in a list, where the editor alone would indent: ⌘] and ⌘[ do that.
 
+## All interface text is in one file per language
+
+The interface is in English and takes its text from `locales/en.json` with MyGo's i18n, so that a language can be added
+without touching the code. Messages are whole sentences with placeholders: other languages order words differently, so
+the code never joins pieces. Numbers have no thousands separators in English (`::group-off`); a translation may differ.
+
+`internal/library` keeps its errors in English. The interface has messages for those the user causes, and shows any
+other error as it is, below a title that is a message. The end-to-end tests spell out the English they expect instead
+of reading it from the file, so that a wrong text fails.
+
 ## Undoing a rating adds a row
 
 While a study session lasts, the user can undo its ratings, the latest first. The review stays, and a row in

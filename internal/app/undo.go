@@ -1,10 +1,10 @@
 package app
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/MuenYu/kioku/locales"
 )
 
 // deletion is something the user deleted and may still want back.
@@ -14,10 +14,9 @@ type deletion struct {
 	before  *deletion // the one before it, offered again once this is settled
 }
 
-// offerUndo tells what was deleted, and offers it back until the user
-// dismisses it: after that, nothing in the app can bring it back.
-func (a *App) offerUndo(kind, name string, restore func() error) {
-	message := fmt.Sprintf("Deleted %s “%s”", kind, name)
+// offerUndo shows message, which tells what was deleted, and offers it back
+// until the user dismisses it: after that, nothing in the app can bring it back.
+func (a *App) offerUndo(message string, restore func() error) {
 	a.deleted.Set(&deletion{message, restore, a.deleted.Peek()})
 	a.window.Announce(message)
 }
@@ -40,8 +39,8 @@ func (a *App) undoBar() {
 			s.Background(s.Palette.Surface), s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
 		).Children(func() {
 			ui.Text(d.message).Style(s.Grow(1), s.Basis(0), s.SingleLine(true))
-			ui.Button("Undo").OnClick(func() { a.undo(d) })
-			iconButton(iconClose, "Dismiss", func() { a.deleted.Set(d.before) })
+			ui.Button(locales.UndoButton()).OnClick(func() { a.undo(d) })
+			iconButton(iconClose, locales.UndoDismiss(), func() { a.deleted.Set(d.before) })
 		})
 	})
 }

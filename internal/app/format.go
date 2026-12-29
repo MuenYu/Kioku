@@ -1,33 +1,39 @@
 package app
 
 import (
-	"fmt"
 	"strings"
 	"time"
+
+	"github.com/MuenYu/kioku/locales"
 )
 
-// shortDuration writes how long until a card returns, as "10m" or "4d".
-func shortDuration(d time.Duration) string {
+// duration holds the messages for how long until a card returns, one for each
+// unit.
+type duration struct {
+	minutes, hours, days, months func(int) string
+	years                        func(float64) string
+}
+
+var (
+	// waitTime is the time alone, as "10m" or "4d".
+	waitTime = duration{locales.WaitMinutes, locales.WaitHours, locales.WaitDays, locales.WaitMonths, locales.WaitYears}
+	// cardDueIn says "in 10m" or "in 4d".
+	cardDueIn = duration{locales.CardDueInMinutes, locales.CardDueInHours, locales.CardDueInDays, locales.CardDueInMonths, locales.CardDueInYears}
+)
+
+func (in duration) say(d time.Duration) string {
 	const day = 24 * time.Hour
 	switch {
 	case d < time.Hour:
-		return fmt.Sprintf("%dm", max(1, int(d.Round(time.Minute)/time.Minute)))
+		return in.minutes(max(1, int(d.Round(time.Minute)/time.Minute)))
 	case d < day:
-		return fmt.Sprintf("%dh", int(d.Round(time.Hour)/time.Hour))
+		return in.hours(int(d.Round(time.Hour) / time.Hour))
 	case d < 60*day:
-		return fmt.Sprintf("%dd", int(d.Round(day)/day))
+		return in.days(int(d.Round(day) / day))
 	case d < 365*day:
-		return fmt.Sprintf("%dmo", int(d/(30*day)))
+		return in.months(int(d / (30 * day)))
 	}
-	return fmt.Sprintf("%.1fy", d.Hours()/24/365)
-}
-
-// count writes a number with its noun: "1 card", "2 cards".
-func count(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", n, noun)
+	return in.years(d.Hours() / 24 / 365)
 }
 
 // firstLine is a card's side as one line of plain text, for lists: what the
@@ -53,11 +59,11 @@ func firstLine(markdown string) string {
 func greeting(now time.Time) string {
 	switch h := now.Hour(); {
 	case h < 5:
-		return "Good night"
+		return locales.TodayGreetingNight()
 	case h < 12:
-		return "Good morning"
+		return locales.TodayGreetingMorning()
 	case h < 18:
-		return "Good afternoon"
+		return locales.TodayGreetingAfternoon()
 	}
-	return "Good evening"
+	return locales.TodayGreetingEvening()
 }

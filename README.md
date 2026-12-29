@@ -24,9 +24,22 @@ Your cards are in `~/Library/Application Support/Kioku`. Set `KIOKU_DATA_DIR` to
 ## Test it
 
 ```sh
-scripts/check.sh                 # format, vet, unit and view tests
+scripts/check.sh                 # format, vet, texts, unit and view tests
 go test -tags e2e ./e2e          # drive the real app; screenshots go to artifacts/headless/
 ```
+
+## Add a language
+
+Every text of the interface is in `locales/en.json`, with a description that says where it shows. To add a language:
+
+1. Copy it to `locales/<tag>.json`, such as `zh-Hans.json` or `de.json`. Set `@@locale` to the tag, leave out the
+   descriptions (the keys that start with a single `@`) and translate the rest. An LLM can do this from the file alone.
+2. Run `go tool mygo generate`, which writes `locales/catalog_gen.go`. Commit both files.
+3. Look at every page with `go tool mygo dev -lang <tag>`. A message that the file lacks shows in English;
+   `go tool mygo i18n check` lists those. A few menu items that macOS adds stay in the language of the Mac here.
+
+The app then follows the language of the Mac. MyGo brings its own texts, such as the Edit menu, in Japanese, Portuguese
+(pt-PT) and Chinese. For another language, add them as `mygo.<key>`: see [MyGo's guide](https://mygo.run/docs/i18n).
 
 ## Find your way
 
@@ -35,6 +48,7 @@ go test -tags e2e ./e2e          # drive the real app; screenshots go to artifac
 | `main.go` | Opens the library, the menu and the window |
 | `internal/library` | The backend: decks, cards, reviews, scheduling, SQLite |
 | `internal/app` | The interface: `app.go` has the state and actions, the other files one view each |
+| `locales` | The texts of the interface, and the Go code generated from them |
 | `e2e` | End-to-end tests that drive the built app from outside |
 
 [docs/decisions.md](docs/decisions.md) says why it is built this way. Agents start with [AGENTS.md](AGENTS.md).
