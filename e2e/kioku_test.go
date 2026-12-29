@@ -31,14 +31,17 @@ func TestNewUserWritesCardsStudiesThemAndFindsThemAfterARestart(t *testing.T) {
 	k.see("No cards yet")
 
 	k.press("add-card")
-	k.fill("card-front", "Capital of **France**?")
-	k.fill("card-back", "# Paris\n\nOn the *Seine*.")
-	k.see("On the Seine.") // the preview, without the Markdown marks
+	k.write("Capital of **France**?")
+	k.keys("Tab")
+	k.write("# Paris\nOn the *Seine*.")
+	k.reads("card-front", "Capital of France?") // formatted, without the marks
+	k.reads("card-back", "Paris\nOn the Seine.")
 	k.screenshot("03-write-card")
 	k.press("save-card")
 	k.see("Card added")
-	k.fill("card-front", "Capital of **Japan**?")
-	k.fill("card-back", "Tokyo")
+	k.write("Capital of **Japan**?")
+	k.keys("Tab")
+	k.write("Tokyo")
 	k.press("save-card")
 	k.press("close-card")
 	k.see("Capital of France? Paris On the Seine. New", "Capital of Japan? Tokyo New")
@@ -174,6 +177,7 @@ func TestUserFindsAndCorrectsMistakes(t *testing.T) {
 	k.see("a card needs a front", "An answer without a question") // still there to complete
 	k.screenshot("04-told-what-is-missing")
 	k.press("close-card")
+	k.click("Discard")
 	k.click("New deck")
 	k.keys("Enter")
 	k.see("a deck needs a name")

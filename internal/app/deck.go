@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log"
 	"reflect"
+	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -17,13 +19,13 @@ func (a *App) deckView(id string) {
 	search := ui.NewSignal("")
 	cards := ui.NewMemoFunc(func() []library.Card {
 		a.revision.Get()
-		list, err := a.lib.Cards(id, search.Get())
+		list, err := a.lib.Cards(id)
 		if err != nil {
 			// A memo must not change signals, so this cannot show a toast.
 			log.Printf("list the cards of deck %s: %v", id, err)
 			return nil
 		}
-		return list
+		return slices.DeleteFunc(list, func(c library.Card) bool { return !matches(c, search.Get()) })
 	}, func(x, y []library.Card) bool { return reflect.DeepEqual(x, y) })
 
 	ui.Shortcut(ui.Shift|ui.Cmd, ui.KeyN, func() { a.newCard(id) })
@@ -59,6 +61,18 @@ func (a *App) deckView(id string) {
 			}).Style(muted, s.TextAlign(s.Center), s.Padding(40))
 		})
 	})
+}
+
+// matches tells whether a side of the card contains search: as it reads in the
+// list, or in its Markdown, such as the address of a link.
+func matches(c library.Card, search string) bool {
+	search = strings.ToLower(strings.TrimSpace(search))
+	for _, text := range []string{c.Front, c.Back} {
+		if strings.Contains(strings.ToLower(text), search) || strings.Contains(strings.ToLower(firstLine(text)), search) {
+			return true
+		}
+	}
+	return false
 }
 
 func stat(label string, value func() int, color s.Color) {

@@ -5,7 +5,7 @@ modern take on Anki: calm to look at and quick to use. It runs on macOS; other p
 
 - **Study** with the [FSRS](https://github.com/open-spaced-repetition) scheduler, by mouse or keyboard
   (Space reveals, 1–4 rate, U undoes a rating).
-- **Write** cards in Markdown, with a live preview.
+- **Write** cards in Markdown, which turns into formatted text as you type.
 
 It is written in Go alone, interface included, with [MyGo](https://mygo.run). AI agents write the code; a human
 sets the direction.

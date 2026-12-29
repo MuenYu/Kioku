@@ -38,6 +38,12 @@ if git fetch -q origin evidence 2>/dev/null; then
 fi
 git_dir=$(git rev-parse --absolute-git-dir)
 (cd "$work/files" && git --git-dir="$git_dir" --work-tree=. add -f "$name")
+# Public commits must not carry the address in the git configuration, which may be
+# a personal one: use the one GitHub gives each account for this.
+GIT_AUTHOR_NAME=$(gh api user --jq .login)
+GIT_AUTHOR_EMAIL=$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')
+export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 commit=$(git commit-tree "$(git write-tree)" ${parent:+-p "$parent"} -m "docs: evidence for $name")
 git push -q origin "$commit:refs/heads/evidence"
 

@@ -39,6 +39,7 @@ type App struct {
 	paletteOn  *ui.Signal[bool]
 	deckEditor *ui.Signal[*deckDraft]
 	cardEditor *ui.Signal[*cardDraft]
+	askDiscard *ui.Signal[bool]      // whether to lose what cardEditor holds
 	deleted    *ui.Signal[*deletion] // the latest one the user can undo
 
 	window *ui.Context // set while the window is open
@@ -57,6 +58,7 @@ func New(lib *library.Library) (*App, error) {
 		paletteOn:  ui.NewSignal(false),
 		deckEditor: ui.NewSignal[*deckDraft](nil),
 		cardEditor: ui.NewSignal[*cardDraft](nil),
+		askDiscard: ui.NewSignal(false),
 		deleted:    ui.NewSignal[*deletion](nil),
 	}
 	if err := a.recount(); err != nil {
@@ -180,34 +182,42 @@ func (a *App) deleteDeck(d library.Deck) {
 
 // Cards
 
-// cardDraft is the card being written (no id) or edited.
-type cardDraft struct {
-	id          string
-	deckID      string
-	front, back *ui.Signal[string]
-}
-
 func (a *App) newCard(deckID string) {
-	a.cardEditor.Set(&cardDraft{deckID: deckID, front: ui.NewSignal(""), back: ui.NewSignal("")})
+	a.cardEditor.Set(&cardDraft{deckID: deckID, front: newSide(""), back: newSide("")})
 }
 
 func (a *App) editCard(c library.Card) {
-	a.cardEditor.Set(&cardDraft{id: c.ID, deckID: c.DeckID, front: ui.NewSignal(c.Front), back: ui.NewSignal(c.Back)})
+	a.cardEditor.Set(&cardDraft{id: c.ID, deckID: c.DeckID, front: newSide(c.Front), back: newSide(c.Back)})
 }
 
 // saveCard saves the draft, and tells whether it could.
 func (a *App) saveCard(draft *cardDraft) bool {
 	var err error
 	if draft.id == "" {
-		_, err = a.lib.AddCard(draft.deckID, draft.front.Peek(), draft.back.Peek())
+		_, err = a.lib.AddCard(draft.deckID, draft.front.markdown(), draft.back.markdown())
 	} else {
-		err = a.lib.EditCard(draft.id, draft.front.Peek(), draft.back.Peek())
+		err = a.lib.EditCard(draft.id, draft.front.markdown(), draft.back.markdown())
 	}
 	if !a.report(err) {
 		return false
 	}
 	a.refresh()
 	return true
+}
+
+// closeCard closes the card's dialog, or asks first if text would be lost.
+func (a *App) closeCard() {
+	if a.cardEditor.Peek().unsaved() {
+		a.askDiscard.Set(true)
+		return
+	}
+	a.dropCard()
+}
+
+// dropCard closes the card's dialog, whatever is in it.
+func (a *App) dropCard() {
+	a.cardEditor.Peek().settled = true
+	a.cardEditor.Set(nil)
 }
 
 func (a *App) deleteCard(c library.Card) {

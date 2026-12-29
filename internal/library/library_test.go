@@ -51,7 +51,7 @@ func TestLibraryOfTheFirstVersionStillOpens(t *testing.T) {
 	if len(decks) != 1 || decks[0].Name != "Geography" || decks[0].Total != 2 || decks[0].Due != 1 {
 		t.Fatalf("decks: %+v", decks)
 	}
-	cards, err := l.Cards(decks[0].ID, "")
+	cards, err := l.Cards(decks[0].ID)
 	check(t, err)
 	want := map[string]struct {
 		back string
@@ -78,18 +78,19 @@ func TestCardOfTheFirstVersionCanBeRatedAndUndone(t *testing.T) {
 	l, err := Open(writeDB(t, string(sql)), func() time.Time { return now })
 	check(t, err)
 	defer l.Close()
-	for _, front := range []string{"France", "Japan"} { // one reviewed before, one new
-		decks, err := l.Decks()
-		check(t, err)
-		cards, err := l.Cards(decks[0].ID, front)
-		check(t, err)
-		before := cards[0]
-
+	decks, err := l.Decks()
+	check(t, err)
+	cards, err := l.Cards(decks[0].ID)
+	check(t, err)
+	if len(cards) != 2 { // one reviewed before, one new
+		t.Fatalf("got %d cards, want 2", len(cards))
+	}
+	for _, before := range cards {
 		review, err := l.Answer(before.ID, Good)
 		check(t, err)
 		wantCard(t, l, review.Card)
 		if !review.Card.Schedule.Due.After(now) {
-			t.Errorf("%s: rated Good, it is due %v", front, review.Card.Schedule.Due)
+			t.Errorf("%s: rated Good, it is due %v", before.Front, review.Card.Schedule.Due)
 		}
 		_, err = l.UndoAnswer(review)
 		check(t, err)
