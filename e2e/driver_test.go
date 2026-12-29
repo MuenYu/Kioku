@@ -78,9 +78,6 @@ func launch(t *testing.T, dataDir string) *kioku {
 	socket := filepath.Join(socketDir, "app.sock")
 
 	k := &kioku{t: t, log: &strings.Builder{}, shots: filepath.Join(artifacts, t.Name())}
-	if err := os.MkdirAll(k.shots, 0o755); err != nil {
-		t.Fatal(err)
-	}
 	k.process = exec.Command(binary)
 	k.process.Env = append(os.Environ(), "KIOKU_DATA_DIR="+dataDir, "MYGO_AUTOMATION="+socket)
 	if os.Getenv("KIOKU_E2E_WINDOW") == "" {
@@ -319,6 +316,9 @@ func (k *kioku) screenshot(name string) {
 	}
 	var image struct{ PNG []byte }
 	if err := json.Unmarshal(result, &image); err != nil {
+		k.t.Fatal(err)
+	}
+	if err := os.MkdirAll(k.shots, 0o755); err != nil {
 		k.t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(k.shots, name+".png"), image.PNG, 0o644); err != nil {
