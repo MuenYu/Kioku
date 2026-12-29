@@ -18,6 +18,13 @@ import (
 )
 
 func main() {
+	// Everything Kioku writes goes to KIOKU_DATA_DIR if it is set: the library,
+	// where the window was, and the crash log. It keeps tests and experiments
+	// away from the user's own.
+	if dir := os.Getenv("KIOKU_DATA_DIR"); dir != "" {
+		mygo.App.SetPath(mygo.PathUserData, dir)
+		mygo.App.SetPath(mygo.PathLogs, dir)
+	}
 	mygo.App.WhenReady(func() {
 		if err := open(); err != nil {
 			log.Println(err)
@@ -35,8 +42,11 @@ func main() {
 }
 
 func open() error {
-	dir, err := dataDir()
+	dir, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	lib, err := library.Open(filepath.Join(dir, "kioku.db"), time.Now)
@@ -61,15 +71,6 @@ func open() error {
 		Content:       ui.View(state.View),
 	})
 	return nil
-}
-
-// dataDir is where the library lives. KIOKU_DATA_DIR moves it,
-// which keeps tests and experiments away from the user's own cards.
-func dataDir() (string, error) {
-	if dir := os.Getenv("KIOKU_DATA_DIR"); dir != "" {
-		return dir, os.MkdirAll(dir, 0o755)
-	}
-	return mygo.App.Path(mygo.PathUserData)
 }
 
 func menu(state *app.App) *mygo.Menu {

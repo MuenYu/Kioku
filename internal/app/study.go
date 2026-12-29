@@ -104,7 +104,7 @@ func (a *App) studyStep(step *studyCard) {
 
 func (a *App) ratingButton(step *studyCard, rating library.Rating) {
 	color := ratingColors[rating]
-	ui.Button("").Label(rating.String()).Key("rate-"+rating.String()).
+	ui.Button("").Label(rating.String()+", "+step.intervals[rating]).Key("rate-"+rating.String()).
 		Tooltip(ui.ShortcutText(0, ratingKeys[rating])).
 		OnClick(func() { a.answer(step, rating) }).
 		Style(s.Width(116), s.Direction(s.Vertical), s.Align(s.Center), s.Gap(2), s.Padding(10), s.Radius(12)).

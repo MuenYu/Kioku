@@ -103,6 +103,15 @@ func (a *App) toast(message string) {
 	}
 }
 
+// offerUndo says what was deleted, with a button to undo it. It stays until the
+// user closes it: once it is gone, nothing in the app can bring this back.
+func (a *App) offerUndo(message string, undo func() error) {
+	a.window.AddToast(ui.Toast{Title: message, Timeout: -1, Action: "Undo", OnAction: func() {
+		a.report(undo())
+		a.refresh()
+	}})
+}
+
 // report shows an error to the user, and tells whether there was none.
 func (a *App) report(err error) bool {
 	if err != nil && a.window != nil {
@@ -174,10 +183,7 @@ func (a *App) deleteDeck(d library.Deck) {
 	}
 	a.goTo(pageToday)
 	a.refresh()
-	a.window.ToastAction(fmt.Sprintf("Deleted “%s”", d.Name), "Undo", func() {
-		a.report(a.lib.RestoreDeck(d.ID))
-		a.refresh()
-	})
+	a.offerUndo(fmt.Sprintf("Deleted “%s”", d.Name), func() error { return a.lib.RestoreDeck(d.ID) })
 }
 
 // Cards
@@ -217,10 +223,7 @@ func (a *App) deleteCard(c library.Card) {
 		return
 	}
 	a.refresh()
-	a.window.ToastAction("Card deleted", "Undo", func() {
-		a.report(a.lib.RestoreCard(c.ID))
-		a.refresh()
-	})
+	a.offerUndo("Card deleted", func() error { return a.lib.RestoreCard(c.ID) })
 }
 
 // Study

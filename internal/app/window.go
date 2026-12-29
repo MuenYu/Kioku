@@ -29,8 +29,7 @@ func (a *App) View() {
 		})
 	})
 
-	// At the top, clear of the rating buttons of a study session.
-	ui.ToastViewport(func(v ui.Element) { v.Style(s.Margin(60, s.AutoMargin, s.AutoMargin, s.AutoMargin)) })
+	toasts()
 	a.deckDialog()
 	a.cardDialog()
 	a.commandPalette()

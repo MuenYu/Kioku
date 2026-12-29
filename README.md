@@ -25,7 +25,7 @@ Your cards are in `~/Library/Application Support/Kioku`. Set `KIOKU_DATA_DIR` to
 
 ```sh
 scripts/check.sh                 # format, vet, unit and view tests
-go test -tags e2e ./e2e          # drive the real app; screenshots go to artifacts/
+go test -tags e2e ./e2e          # drive the real app; screenshots go to artifacts/headless/
 ```
 
 ## Find your way

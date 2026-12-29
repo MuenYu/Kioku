@@ -65,6 +65,7 @@ var iconFiles embed.FS
 var (
 	iconBack    = loadIcon("arrow-left")
 	iconCheck   = loadIcon("check")
+	iconClose   = loadIcon("x")
 	iconCommand = loadIcon("command")
 	iconDeck    = loadIcon("layers")
 	iconDelete  = loadIcon("trash-2")

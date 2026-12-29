@@ -13,9 +13,10 @@ changing how something is built. For MyGo itself, run `go tool mygo skills`.
 2. Decide technical questions yourself. Ask the human only when the answer changes what the product does, costs
    money, risks their data, or cannot be undone.
 3. Run `scripts/check.sh` and `go test -tags e2e ./e2e`.
-4. Fill in the pull request template with the evidence that verified the work: what was run, on which commit, and
-   its result. For anything visible, add the screenshots or GIF of those scenarios with
-   `scripts/publish-evidence.sh`. Look at them first: a passing test does not show an ugly or broken layout.
+4. Fill in the pull request template with the evidence that verified the work: the user's action and the response it
+   proves, what was run, on which commit, and its result. For anything visible, add the screenshots or GIF of those
+   scenarios with `scripts/publish-evidence.sh`. Look at them first: a passing test does not show an ugly or broken
+   layout.
 5. The title is a [Conventional Commit](https://www.conventionalcommits.org): `feat(study): …`. Pull requests are
    squashed, so it becomes the commit on `main`.
 6. Merge once all of these hold for the head commit: another agent reviewed it independently and found nothing
@@ -26,8 +27,10 @@ changing how something is built. For MyGo itself, run `go tool mygo skills`.
 
 - **CI proves the work.** Every feature has an end-to-end test in `e2e/`, built on a real scenario and the user's own
   actions. Never weaken or delete a test to get a green build.
+- **Tests check intent, not logic:** when the user does this, do they get the right response? Name a test after what
+  the user wants and assert what they can perceive, so that it survives a rewrite and fails when the behaviour breaks.
 - **Protect the user's cards.** Migrations are only ever appended (`internal/library/schema.go`). Reviews are never
-  changed or deleted. Deleting anything can be undone.
+  changed or deleted. Deleting a card or a deck only marks its row, and the app offers Undo right after.
 - **Keep the layers apart.** `library` knows nothing of windows. Only `schedule.go` knows the FSRS library.
 - **No cgo and no macOS-only code** outside a file named `_darwin.go` with a fallback for the rest.
 - **Time is a parameter.** The library takes a clock. Tests never sleep to let time pass.

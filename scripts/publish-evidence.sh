@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publishes the screenshots of the last end-to-end run for a pull request and
+# Publishes the screenshots of the last headless end-to-end run for a pull request and
 # prints the Markdown that shows them.
 #
 #   go test -count=1 -tags e2e ./e2e
@@ -13,15 +13,16 @@ cd "$(dirname "$0")/.."
 
 name=${1:?usage: scripts/publish-evidence.sh <name>}
 case $name in *[!a-z0-9-]*) echo "use lower-case letters, digits and hyphens" >&2; exit 1 ;; esac
-[ -d artifacts ] || { echo "no artifacts/: run the end-to-end tests first" >&2; exit 1; }
+shots=artifacts/headless
+[ -d "$shots" ] || { echo "no $shots/: run the end-to-end tests first" >&2; exit 1; }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# One GIF for each test, two seconds a screenshot.
-for test in artifacts/*/; do
-	mkdir -p "$work/files/$name"
-	cp -R "$test" "$work/files/$name/$(basename "$test")"
+# The screenshots, and one GIF for each test, two seconds a screenshot.
+for test in "$shots"/*/; do
+	mkdir -p "$work/files/$name/$(basename "$test")"
+	cp "$test"*.png "$work/files/$name/$(basename "$test")/"
 	ffmpeg -loglevel error -y -framerate 1/2 -pattern_type glob -i "$test*.png" \
 		-vf "scale=1040:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" \
 		"$work/files/$name/$(basename "$test").gif"
@@ -43,10 +44,10 @@ git push -q origin "$commit:refs/heads/evidence"
 # Links name the commit, so they outlive later runs.
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 base="https://raw.githubusercontent.com/$repo/$commit/$name"
-for test in artifacts/*/; do
+for test in "$shots"/*/; do
 	test=$(basename "$test")
 	echo "![$test]($base/$test.gif)"
-	for shot in "artifacts/$test"/*.png; do
+	for shot in "$shots/$test"/*.png; do
 		echo "  $base/$test/$(basename "$shot")"
 	done
 done

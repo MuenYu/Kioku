@@ -10,8 +10,11 @@ import (
 	"github.com/MuenYu/kioku/internal/library"
 )
 
-// newTester shows the app over an empty library, without a window.
-func newTester(t *testing.T) (*App, *ui.Tester) {
+// Most of what a user does is tested in e2e/. Here are the promises that need
+// time to pass, which these tests do by moving a clock.
+
+// newTester shows the app over a library with one card, without a window.
+func newTester(t *testing.T) *ui.Tester {
 	t.Helper()
 	// The library and the view must agree on the time: the tester's.
 	var tt *ui.Tester
@@ -25,6 +28,13 @@ func newTester(t *testing.T) (*App, *ui.Tester) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	deck, err := lib.CreateDeck("Geography")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.AddCard(deck.ID, "Capital of France?", "Paris"); err != nil {
+		t.Fatal(err)
+	}
 	a, err := New(lib)
 	if err != nil {
 		t.Fatal(err)
@@ -32,12 +42,12 @@ func newTester(t *testing.T) (*App, *ui.Tester) {
 	tt = ui.NewTester(a.View, 1040, 720)
 	t.Cleanup(func() {
 		if reads := tt.Untracked(); len(reads) > 0 {
-			t.Errorf("signals read outside a binding never update: %v", reads)
+			t.Errorf("parts of the window that will never update: %v", reads)
 		}
 		tt.Close()
 		lib.Close()
 	})
-	return a, tt
+	return tt
 }
 
 func click(t *testing.T, tt *ui.Tester, labels ...string) {
@@ -59,99 +69,40 @@ func wantText(t *testing.T, tt *ui.Tester, texts ...string) {
 	}
 }
 
-func (a *App) mustAdd(t *testing.T, deckName string, fronts ...string) library.Deck {
-	t.Helper()
-	d, err := a.lib.CreateDeck(deckName)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, front := range fronts {
-		if _, err := a.lib.AddCard(d.ID, front, "back of "+front); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a.refresh()
-	return d
-}
+// "Easy says 8 days. I leave Kioku open, and want it to ask me then, not before."
+func TestCardIsAskedAgainWhenItsButtonSaid(t *testing.T) {
+	tt := newTester(t)
+	click(t, tt, "Study now", "Show answer", "Easy, 8d", "Done")
+	wantText(t, tt, "All caught up", "1 review today")
 
-func TestNewReturnsAReadError(t *testing.T) {
-	lib, err := library.Open(filepath.Join(t.TempDir(), "kioku.db"), time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lib.Close()
-	if _, err := New(lib); err == nil {
-		t.Error("New hid that the library cannot be read")
-	}
-}
-
-func TestStudyWithTheKeyboard(t *testing.T) {
-	a, tt := newTester(t)
-	a.mustAdd(t, "Words", "one", "two")
-	tt.Frame()
+	const day = 24 * time.Hour
+	tt.Advance(7 * day)
+	wantText(t, tt, "All caught up", "0 reviews today")
+	tt.Advance(day + time.Minute) // the counts are read again every minute
+	wantText(t, tt, "1 card to study")
 	click(t, tt, "Study now")
-
-	tt.Key(0, ui.Key4) // not revealed yet: rates nothing
-	if got := a.study.Peek().answered; got != 0 {
-		t.Fatalf("rated a card before its answer showed: %d", got)
-	}
-	for _, front := range []string{"one", "two"} {
-		wantText(t, tt, front)
-		tt.Key(0, ui.KeySpace)
-		wantText(t, tt, "back of "+front)
-		tt.Key(0, ui.Key4)
-		tt.Advance(time.Second)
-	}
-	wantText(t, tt, "Well done", "You reviewed 2 cards")
-	click(t, tt, "Done")
-	wantText(t, tt, "All caught up", "2 reviews today")
+	wantText(t, tt, "Capital of France?")
 }
 
-func TestDeleteDeckCanBeUndone(t *testing.T) {
-	a, tt := newTester(t)
-	d := a.mustAdd(t, "Words", "one")
-	a.goTo(deckPage(d.ID))
-	tt.Frame()
-	click(t, tt, "Delete deck")
+// "I deleted a deck by mistake and only noticed after a break."
+func TestUndoIsStillOfferedAfterABreak(t *testing.T) {
+	tt := newTester(t)
+	click(t, tt, "Geography", "Delete deck")
 	wantText(t, tt, "Start with a deck")
+	tt.Advance(time.Hour)
 	click(t, tt, "Undo")
 	wantText(t, tt, "1 card to study")
 }
 
-func TestEditingACard(t *testing.T) {
-	a, tt := newTester(t)
-	d := a.mustAdd(t, "Words", "one")
-	a.goTo(deckPage(d.ID))
-	tt.Frame()
-	click(t, tt, "one")
-	wantText(t, tt, "Edit card")
-	tt.Type("!")
-	click(t, tt, "Save")
-	cards, err := a.lib.Cards(d.ID, "")
-	if err != nil || len(cards) != 1 || cards[0].Front != "one!" {
-		t.Errorf("cards %+v, %v", cards, err)
-	}
-}
-
-func TestCountsFollowTime(t *testing.T) {
-	a, tt := newTester(t)
-	d := a.mustAdd(t, "Words", "one")
-	tt.Frame()
-	wantText(t, tt, "1 card to study")
-	if _, err := a.lib.AddCard(d.ID, "two", ""); err != nil { // the app is not told
-		t.Fatal(err)
-	}
-	tt.Advance(time.Minute)
-	wantText(t, tt, "2 cards to study")
-}
-
-func TestShortDuration(t *testing.T) {
+// "I want to read at a glance how long until a card returns." It takes months
+// of studying to see the longer ones in the app.
+func TestWaitingTimesAreShortAndReadable(t *testing.T) {
 	const day = 24 * time.Hour
-	for d, want := range map[time.Duration]string{
+	for wait, want := range map[time.Duration]string{
 		0: "1m", 10 * time.Minute: "10m", 5 * time.Hour: "5h", 8 * day: "8d", 90 * day: "3mo", 730 * day: "2.0y",
 	} {
-		if got := shortDuration(d); got != want {
-			t.Errorf("shortDuration(%v) = %q, want %q", d, got, want)
+		if got := shortDuration(wait); got != want {
+			t.Errorf("a wait of %v reads %q, want %q", wait, got, want)
 		}
 	}
 }

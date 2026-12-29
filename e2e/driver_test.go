@@ -7,8 +7,8 @@
 //	go test -tags e2e ./e2e                    # headless
 //	KIOKU_E2E_WINDOW=1 go test -tags e2e ./e2e # in a real window
 //
-// Every step leaves a screenshot in artifacts/<test>/, which is the evidence
-// that pull requests show.
+// Tests leave screenshots in artifacts/headless/<test>/ or
+// artifacts/window/<test>/, which are the evidence that pull requests show.
 package e2e
 
 import (
@@ -27,6 +27,9 @@ import (
 
 // patience is how long to wait for the app to show what a test expects.
 const patience = 8 * time.Second
+
+// inWindow runs the app in a real window rather than on a fake desktop.
+var inWindow = os.Getenv("KIOKU_E2E_WINDOW") != ""
 
 var (
 	binary    string
@@ -48,7 +51,11 @@ func run(m *testing.M) int {
 		fmt.Fprintf(os.Stderr, "build Kioku: %v\n%s", err, out)
 		return 1
 	}
-	if artifacts, err = filepath.Abs("../artifacts"); err != nil {
+	mode := "headless"
+	if inWindow {
+		mode = "window"
+	}
+	if artifacts, err = filepath.Abs(filepath.Join("../artifacts", mode)); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -80,7 +87,7 @@ func launch(t *testing.T, dataDir string) *kioku {
 	k := &kioku{t: t, log: &strings.Builder{}, shots: filepath.Join(artifacts, t.Name())}
 	k.process = exec.Command(binary)
 	k.process.Env = append(os.Environ(), "KIOKU_DATA_DIR="+dataDir, "MYGO_AUTOMATION="+socket)
-	if os.Getenv("KIOKU_E2E_WINDOW") == "" {
+	if !inWindow {
 		k.process.Env = append(k.process.Env, "KIOKU_HEADLESS=1")
 	}
 	k.process.Stdout, k.process.Stderr = k.log, k.log
@@ -101,7 +108,8 @@ func launch(t *testing.T, dataDir string) *kioku {
 	return k
 }
 
-// quit asks the app to quit and waits for it. It may be called twice.
+// quit asks the app to quit, which must end it without an error. It may be
+// called twice.
 func (k *kioku) quit() {
 	if k.process == nil {
 		return
@@ -113,7 +121,10 @@ func (k *kioku) quit() {
 	done := make(chan error, 1)
 	go func() { done <- k.process.Wait() }()
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			k.t.Errorf("the app did not end cleanly: %v", err)
+		}
 	case <-time.After(patience):
 		k.process.Process.Kill()
 		<-done
@@ -179,7 +190,7 @@ type node struct {
 	Label       string
 	Value       string
 	Description string
-	States      []string
+	Bounds      struct{ X, Y, Width, Height float64 }
 }
 
 func (k *kioku) nodes() []node {
@@ -245,19 +256,25 @@ func (k *kioku) press(key string) {
 	k.act(key, map[string]any{"action": "press"})
 }
 
-// pressButton clicks the button with a label, for those without a key.
-func (k *kioku) pressButton(label string) {
+// click moves the pointer to what is labeled exactly so and clicks it. If a
+// button and a text say the same, it clicks the button.
+func (k *kioku) click(label string) {
 	k.t.Helper()
-	k.until("the button "+label, func() error {
+	var target node
+	k.until(fmt.Sprintf("%q to click", label), func() error {
+		found := false
 		for _, n := range k.nodes() {
-			if n.Role == "button" && n.Label == label {
-				_, err := k.call("act", map[string]any{"id": n.ID, "action": "press"})
-				return err
+			if n.Label == label && (!found || n.Role == "button") {
+				target, found = n, true
 			}
 		}
-		return fmt.Errorf("it is not there")
+		if !found {
+			return fmt.Errorf("it does not show")
+		}
+		return nil
 	})
-	k.settle()
+	b := target.Bounds
+	k.input(map[string]any{"type": "click", "x": b.X + b.Width/2, "y": b.Y + b.Height/2})
 }
 
 // fill replaces the text of the field with a key.

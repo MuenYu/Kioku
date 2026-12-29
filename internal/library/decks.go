@@ -54,7 +54,9 @@ func (l *Library) RenameDeck(id, name string) error {
 		name, l.now().UnixMilli(), id)
 }
 
-// DeleteDeck hides a deck and its cards. RestoreDeck brings them back.
+// DeleteDeck hides a deck from Decks, and its cards from the counts and from
+// NextCard. The cards themselves are not marked: Card, Cards and EditCard still
+// reach them by ID. RestoreDeck brings the deck back.
 func (l *Library) DeleteDeck(id string) error { return l.setDeckDeleted(id, l.now()) }
 
 // RestoreDeck undoes DeleteDeck.
